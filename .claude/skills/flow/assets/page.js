@@ -391,27 +391,33 @@
   // ------------------------------------------------------------ search
   // window.FLOW_SEARCH comes from flow-search.js at the docs root, loaded by a plain script tag so it works from disk.
 
-  const INDEX = window.FLOW_SEARCH || [];
+  // On a task page the search covers that task's pages 1–6 only, never other tasks or domains.
+  const SCOPE = (document.querySelector("main.page") || {}).dataset ? document.querySelector("main.page").dataset.task || "" : "";
+  const INDEX = (window.FLOW_SEARCH || []).filter((e) => !SCOPE || (e.s === SCOPE && e.k !== "작업"));
   if (INDEX.length) {
     const here = document.querySelector('script[src$="flow-search.js"]').getAttribute("src").replace(/flow-search\.js$/, "");
     const VERDICT = { Pass: "done", Fail: "v-fail", Partial: "v-partial", Blocked: "v-blocked", "N/T": "out", "N/A": "to", "결함": "v-fail", "확인 필요": "out", "환경 이슈": "to" };
     const btn = document.createElement("button");
     btn.className = "searchbtn";
-    btn.innerHTML = "검색<kbd>/</kbd>";
+    const mac = /Mac|iP(hone|ad)/.test(navigator.platform);
+    btn.innerHTML = `${SCOPE ? "이 문서 검색" : "검색"}<kbd>${mac ? "⌘" : "Ctrl+"}F</kbd>`;
     document.body.appendChild(btn);
     const kinds = [...new Set(INDEX.map((e) => e.k))];
     const badges = [...new Set(INDEX.flatMap((e) => e.b))].sort();
-    const places = [...new Set(INDEX.map((e) => e.w.split(" › ").slice(0, 2).join(" › ")).filter(Boolean))].sort();
+    // Inside one task the place filter is the stage (기획 · 질문 · 구현 계획 …); across documents, domain › task.
+    const placeOf = (e) => SCOPE ? (e.w.split(" › ")[2] || e.t) : e.w.split(" › ").slice(0, 2).join(" › ");
+    const places = [...new Set(INDEX.map(placeOf).filter(Boolean))];
+    if (!SCOPE) places.sort();
     const box = document.createElement("div");
     box.className = "search";
     box.hidden = true;
     box.innerHTML = `<div class="box" role="dialog" aria-label="검색">
-      <input type="search" placeholder="ID · 이름 · 내용으로 검색" autocomplete="off">
+      <input type="search" placeholder="${SCOPE ? "이 문서의 1–6단계에서 ID · 이름 · 내용으로 검색" : "ID · 이름 · 내용으로 검색"}" autocomplete="off">
       <div class="filters">
         <div class="grp" data-g="mode"><span>찾는 곳</span><button class="chip on" data-v="all">이름 + 내용</button><button class="chip" data-v="name">이름만</button><button class="chip" data-v="text">내용만</button></div>
         <div class="grp" data-g="kind"><span>종류</span>${kinds.map((k) => `<button class="chip" data-v="${esc(k)}">${esc(k)}</button>`).join("")}</div>
         ${badges.length ? `<div class="grp" data-g="badge"><span>판정 · 구분</span>${badges.map((b) => `<button class="chip" data-v="${esc(b)}">${esc(b)}</button>`).join("")}</div>` : ""}
-        <div class="grp"><span>위치</span><select><option value="">전체</option>${places.map((p) => `<option>${esc(p)}</option>`).join("")}</select></div>
+        <div class="grp"><span>${SCOPE ? "단계" : "위치"}</span><select><option value="">전체</option>${places.map((p) => `<option>${esc(p)}</option>`).join("")}</select></div>
       </div>
       <div class="count"></div><ol></ol></div>`;
     document.body.appendChild(box);
@@ -437,7 +443,7 @@
       for (const e of INDEX) {
         if (state.kind.size && !state.kind.has(e.k)) continue;
         if (state.badge.size && !e.b.some((b) => state.badge.has(b))) continue;
-        if (place.value && !e.w.startsWith(place.value)) continue;
+        if (place.value && placeOf(e) !== place.value) continue;
         const name = norm(e.t), text = norm(e.x);
         let score = 0, ok = true;
         for (const w of words) {
@@ -478,7 +484,8 @@
     list.addEventListener("click", (e) => { if (e.target.closest("a")) close(); });
     document.addEventListener("keydown", (e) => {
       const typing = /input|textarea|select/i.test(e.target.tagName);
-      if ((e.key === "/" && !typing) || (e.key === "k" && (e.metaKey || e.ctrlKey))) { e.preventDefault(); open(); return; }
+      const mod = e.metaKey || e.ctrlKey;
+      if ((e.key === "/" && !typing) || (mod && (e.key === "k" || e.key === "f"))) { e.preventDefault(); open(); return; }
       if (box.hidden) return;
       const links = $$("a", list);
       if (e.key === "Escape") close();

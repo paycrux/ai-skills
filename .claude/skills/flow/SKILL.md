@@ -186,6 +186,11 @@ follow its own instructions, with these fixed choices:
   Page 01 shows it in place, and the shared copies carry it inside the file.
 - When a later answer changes the flow, edit the candidate, rerun `finalize`, rebuild.
 
+- **Design** (`design` slot): links and images only — one row per screen: 화면 · 링크 (Figma node,
+  `[Figma](url)`) · 이미지 (a capture or draft image path). No prose about the design.
+- **Attached journey** (a person's `여정 그림` attachment): the journeys the code is expected to take,
+  drawn from the code you read (entry → handler → what the screen shows next), not from usage data.
+
 ## Step 2: 01 기획 · 화면, the SOT part — when `screen` exists
 
 Follow `references/sot-map.md`. The SOT map belongs to the domain (`screens.json`); the task's
@@ -232,6 +237,11 @@ cite). For a `tasks`-only task, the conclusion carries the scope in one or two s
   screen, and one piece of UI (a menu, a panel) lives in exactly one Phase. A Phase ends in something
   checkable; its last item is `P<n>-V` `검증: …` with the command or screen check — never a separate
   마무리 Phase whose item repeats the checks.
+- A Phase reads 테스트 → 구현 → 검증. Before its items, `tests` names the test written first (TDD):
+  `{"core": "<the one behavior the Phase must keep>", "items": ["<test case>", …], "file": "<test file>"}`.
+  Not the full test code — the core test and the list of cases. A Phase that only changes documents
+  lists the check commands it has to pass. `check` fails a Phase of an unfinished plan without it
+  (`no-tests`). The page draws 테스트 (core and cases), 구현 (the items), 검증 (`P<n>-V`) in that order.
 - Each item reads title > intent > files and reuse. The title names what gets built. The first row
   is `의도`: why it is built, the purpose this item serves for the user or the next reader, in one
   sentence; a grill decision it carries out follows as a `결정` row (`[[R1-Q2]] …`). The page draws both

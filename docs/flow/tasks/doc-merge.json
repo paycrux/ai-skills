@@ -725,7 +725,18 @@
               ],
               "done": true
             }
-          ]
+          ],
+          "tests": {
+            "core": "표 행 첫 칸 ID를 다른 곳에서 대괄호 두 겹 ID로 가리키면 check가 통과하고 그 행으로 링크돼요",
+            "items": [
+              "행 ID를 가리키면 check 통과 · 행으로 링크",
+              "행 ID가 없는 표는 링크 없이 그대로",
+              "같은 행 ID가 두 번 나오면 잡음",
+              "묶음 머리글 두 줄과 미리보기의 열 이름",
+              "통합 테스트에서는 여정 그림 붙임을 묻지 않음"
+            ],
+            "file": "<code>.claude/skills/flow/scripts/test_check_files.py</code> TableRowLinkTest · TableGroupsTest · AttachSkipTypesTest"
+          }
         },
         {
           "slot": "phase",
@@ -827,7 +838,18 @@
               ],
               "done": true
             }
-          ]
+          ],
+          "tests": {
+            "core": "통합 테스트 문서가 v1.0.102 검증 모양의 칸만으로 채워지고, 옛 문서는 migrate로 그 칸에 옮겨져요",
+            "items": [
+              "통합 테스트가 자기 칸으로 check 통과",
+              "결론은 상태 · 목표 · 검증 환경 · 달성 · 링크 표",
+              "기능 문서 칸은 통합 테스트에 쓸 수 없음",
+              "블록이 칸의 열 폭 · 머리글을 따로 정하면 잡음",
+              "옛 제목이 새 칸으로 옮겨짐"
+            ],
+            "file": "<code>.claude/skills/flow/scripts/test_schema.py</code> TypeSlotTest · InferTest"
+          }
         },
         {
           "slot": "phase",
@@ -924,7 +946,18 @@
               ],
               "done": true
             }
-          ]
+          ],
+          "tests": {
+            "core": "규칙을 어긴 문서만 check가 잡고, 맞게 쓴 문서는 통과해요",
+            "items": [
+              "칸 안 표 · 작은 라벨 · 열 이름 되풀이를 잡음",
+              "판정 칸에 목록 밖 값이 들어가면 잡음",
+              "묶음마다 반복하는 표는 열이 같아도 통과",
+              "명령 열의 식별자만 있는 칸은 통과",
+              "진행 중 계획의 항목에 의도가 없으면 잡음"
+            ],
+            "file": "<code>.claude/skills/flow/scripts/test_doc_rules.py</code> CellTest · WritingTest · IntentTest"
+          }
         },
         {
           "slot": "phase",
@@ -1052,7 +1085,18 @@
               ],
               "done": true
             }
-          ]
+          ],
+          "tests": {
+            "core": "C에서 가져온 렌더러 기능이 A 서식 위에서 그대로 그려져요",
+            "items": [
+              "행이 자기를 가리키는 곳을 보여 줌",
+              "열 폭이 고정되고 잘못된 값은 기본 폭으로",
+              "최소 폭이 있으면 옆 스크롤 상자",
+              "행과 판정 배지가 검색에 들어감",
+              "파일 링크가 열림"
+            ],
+            "file": "<code>.claude/skills/flow/scripts/test_check_files.py</code> BackrefTest · TableWidthsTest · SearchIndexTest · FileLinkTest"
+          }
         },
         {
           "slot": "phase",
@@ -1213,6 +1257,44 @@
               ]
             },
             {
+              "id": "P5-9",
+              "title": "Phase를 테스트 → 구현 → 검증으로 그리고 Phase마다 테스트 계획을 둠",
+              "done": true,
+              "rows": [
+                [
+                  "의도",
+                  "구현 전에 무엇을 테스트로 지킬지 먼저 보이고, 문서가 테스트 → 구현 → 검증 순서로 읽히게"
+                ],
+                [
+                  "결정",
+                  "전체 테스트 코드가 아니라 핵심 테스트와 테스트 항목 리스트만 적음 (사람 요청)"
+                ],
+                [
+                  "파일",
+                  "렌더러 <code>.claude/skills/flow/scripts/render.py</code>, 점검 <code>.claude/skills/flow/scripts/doccheck.py</code>"
+                ]
+              ]
+            },
+            {
+              "id": "P5-10",
+              "title": "기획 페이지 정리, 본문 16px, 문서 안 검색",
+              "done": true,
+              "rows": [
+                [
+                  "의도",
+                  "기획 페이지에는 읽을 정보만 남기고, 한 작업의 1–6단계를 Ctrl+F로 찾게"
+                ],
+                [
+                  "결정",
+                  "디자인은 링크 · 이미지 표, 화면 · SOT 맵 위 안내 줄 삭제, 완료 점검은 14px로 접고 값 없는 붙임은 뺌 (사람 요청)"
+                ],
+                [
+                  "파일",
+                  "스타일 <code>.claude/skills/flow/assets/page.css</code>, 검색 <code>.claude/skills/flow/assets/page.js</code>, 서식 정의 <code>.claude/skills/flow/scripts/schema.py</code>"
+                ]
+              ]
+            },
+            {
               "id": "P5-V",
               "title": "검증: 두 문서 사본을 병합 전후로 렌더해 1440px과 375px 스크린샷을 나란히 비교 — browse 스크린샷, sia-canvas 사본과 QA 문서 사본",
               "rows": [
@@ -1223,7 +1305,20 @@
               ],
               "done": true
             }
-          ]
+          ],
+          "tests": {
+            "core": "페이지가 제목 위 · 전체 폭 · 선 없는 격자로 그려지고, 본문은 16px로 같아요",
+            "items": [
+              "선이나 막대로 위계를 만들지 않음",
+              "제목이 내용 위 전체 폭",
+              "본문 글자 16px",
+              "구현 계획 항목은 제목 > 의도 > 파일 순서",
+              "질문 카드는 제목 아래 한 줄 · 결정 리스트",
+              "완료는 PR 내용 · 구현 화면, 점검은 접힘",
+              "문서 안 검색은 그 작업의 1–6단계만"
+            ],
+            "file": "<code>.claude/skills/flow/scripts/test_doc_rules.py</code> PageCssTest, <code>.claude/skills/flow/scripts/test_check_files.py</code> ItemHierarchyTest · QuestionCardTest · DonePageTest · TaskSearchTest"
+          }
         },
         {
           "slot": "phase",
@@ -1291,7 +1386,15 @@
               ],
               "done": false
             }
-          ]
+          ],
+          "tests": {
+            "core": "작성 지시를 따라 쓴 두 문서가 check --strict와 글쓰기 검사를 통과해요",
+            "items": [
+              "<code>flow.py check --strict</code> 0건 (QA 사본, sia 사본)",
+              "글쓰기 검사 0건 (doc-merge 03 페이지)",
+              "<code>scripts/bump-version.py --check</code> 통과"
+            ]
+          }
         }
       ]
     }

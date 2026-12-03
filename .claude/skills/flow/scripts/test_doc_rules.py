@@ -78,6 +78,15 @@ class MutuallyExclusiveTest(unittest.TestCase):
             ["결정", "빈 목록이면 안내 문구와 새로고침 버튼을 같이 보여 줘요 [[R1-Q1]]"])
         self.assertIn("duplicate", kinds(t))
 
+    def test_same_image_in_two_tables_passes(self):
+        t = base()
+        t["stages"]["plan"]["blocks"].append({"slot": "design", "type": "table", "rows": [["목록 화면 초안", "-", "../images/list-screen-draft.png"]]})
+        t["stages"]["done"] = {"status": "done", "summary": "s", "conclusion": ["c"], "blocks": [
+            {"slot": "screens", "type": "table", "rows": [["목록 화면 초안", "-", "../images/list-screen-draft.png"]]}]}
+        import copy
+        import schema
+        self.assertNotIn("duplicate", kinds(schema.expand(copy.deepcopy(t))))
+
     def test_short_or_different_sentences_pass(self):
         t = base()
         t["stages"]["done"] = {"status": "done", "summary": "PR 없음", "conclusion": ["PR은 만들지 않았어요."]}
@@ -138,6 +147,8 @@ class IntentTest(unittest.TestCase):
     def live(self):
         t = base()
         t["stages"]["tasks"]["status"] = "now"
+        for b in t["stages"]["tasks"]["blocks"]:
+            b["tests"] = {"core": "핵심", "items": ["항목"]}
         for b in t["stages"]["tasks"]["blocks"]:
             for it in b["items"]:
                 if not it["id"].endswith("-V"):
@@ -364,6 +375,15 @@ class PageCssTest(unittest.TestCase):
     def test_titles_sit_above_full_width_content(self):
         for sel in (".page > *", ".page > h2", ".conclusion h2", ".conclusion .cbody", ".stage-card h2", ".stage-card .cbody"):
             self.assertIn("grid-column: 1 / 13", self.rule(sel), sel)
+
+    def test_body_text_is_16px_on_every_page(self):
+        for sel in ("table", ".tbl", ".check .why", ".check .rows", ".q .rec-line, .sq .rec-line", ".q-ctx", ".page td table td", ".row > div", ".lead"):
+            self.assertIn("font-size: var(--t-b)", self.rule(sel), sel)
+        kept = r"(?:^|\n)(?:\.(?:nav|peek|toast|banner|mm-body|tt|bn|ex-row|dom|step|mdview)|details\.gate)[^{]*\{[^}]*\}"
+        self.assertNotRegex(re.sub(kept, "", CSS.read_text()), r"font-size:\s*1[45]px")
+
+    def test_done_checks_fold_small(self):
+        self.assertIn("font-size: 14px", self.rule("details.gate"))
 
     def test_question_page_keeps_the_label_column(self):
         self.assertIn("grid-column: 1 / 4", self.rule(".page.grill > h2"))

@@ -65,7 +65,8 @@ class Fixture:
     def plan(self, status, items):
         t = json.loads(self.task.read_text())
         t["stages"]["tasks"] = {"status": status, "summary": "s", "conclusion": ["c [[P1]]"],
-                                "blocks": [{"slot": "phase", "type": "checklist", "id": "P1", "title": "P1", "items": items}]}
+                                "blocks": [{"slot": "phase", "type": "checklist", "id": "P1", "title": "P1", "items": items,
+                                            "tests": {"core": "핵심 동작이 지켜지는지", "items": ["정상 경로"]}}]}
         self.task.write_text(json.dumps(t, ensure_ascii=False))
         flow(self.root, "build", str(self.docs))
 
@@ -891,7 +892,8 @@ class DonePageTest(unittest.TestCase):
                 {"slot": "pr", "type": "checklist", "items": [{"id": "D1", "title": "SOT 근거", "done": True}]},
                 {"slot": "screens", "type": "table", "rows": [["맨 위 캔버스", "-", img]]},
                 {"slot": "notes", "type": "text", "html": "<ul><li>새 세션 id는 돌려받지 못해요</li></ul>"},
-                {"slot": "changes", "type": "text", "title": "시아 버튼", "html": "<ul><li>귀퉁이에 붙어요</li></ul>"}]}
+                {"slot": "changes", "type": "text", "title": "시아 버튼", "html": "<ul><li>귀퉁이에 붙어요</li></ul>"}],
+                "ext": {"me": {"title": "옵시디언 기록", "unknown": {"vault": "개인 저장소"}}}}
             fx.task.write_text(json.dumps(t, ensure_ascii=False))
             flow(fx.root, "build", str(fx.docs))
             self.assertNotIn("slot", fx.check().stdout)
@@ -900,6 +902,85 @@ class DonePageTest(unittest.TestCase):
                                              "<h2>구현 화면</h2>", '<details class="gate">', "SOT 근거")]
             self.assertEqual(order, sorted(order))
             self.assertIn(f'<img src="{img}"', html)
+            self.assertNotIn("옵시디언 기록", html)
+            self.assertEqual(html.count("완료 점검"), 1)
+
+
+class PhaseFlowTest(unittest.TestCase):
+    """A Phase reads 테스트 → 구현 → 검증: the core test and its test list first, then the items, then P<n>-V."""
+
+    def test_phase_reads_tests_then_build_then_check(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = Fixture(tmp)
+            fx.plan("now", [item("P1-1", "src/a.ts"), {"id": "P1-V", "title": "검증: 테스트 통과", "done": False, "rows": []}])
+            html = (fx.docs / "d" / "t" / "03-tasks.html").read_text().replace("\n", "")
+            order = [html.index(x) for x in ('<h3 class="flow-step">테스트</h3>', "핵심 동작이 지켜지는지", "<li>정상 경로</li>",
+                                             '<h3 class="flow-step">구현</h3>', 'id="P1-1"', '<h3 class="flow-step">검증</h3>', 'id="P1-V"')]
+            self.assertEqual(order, sorted(order))
+
+    def test_live_phase_without_tests_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = Fixture(tmp)
+            fx.plan("now", [item("P1-1", "src/a.ts")])
+            t = json.loads(fx.task.read_text())
+            del t["stages"]["tasks"]["blocks"][0]["tests"]
+            fx.task.write_text(json.dumps(t, ensure_ascii=False))
+            flow(fx.root, "build", str(fx.docs))
+            self.assertIn("핵심 테스트", fx.check().stdout)
+
+
+class PlanPageTest(unittest.TestCase):
+    def test_design_is_links_and_images(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = Fixture(tmp)
+            t = json.loads(fx.task.read_text())
+            t["stages"]["plan"] = {"status": "done", "summary": "s", "conclusion": ["c"], "blocks": [
+                {"slot": "design", "type": "table", "rows": [["맨 위 캔버스", "[Figma](https://www.figma.com/design/abc)", "images/top.png"]]}]}
+            fx.task.write_text(json.dumps(t, ensure_ascii=False))
+            flow(fx.root, "build", str(fx.docs))
+            self.assertNotIn("slot", fx.check().stdout)
+            html = (fx.docs / "d" / "t" / "01-plan.html").read_text()
+            self.assertIn('href="https://www.figma.com/design/abc"', html)
+            self.assertIn('<img src="images/top.png"', html)
+
+    def test_screen_map_on_a_task_page_has_no_api_line(self):
+        import types
+        import render
+        ctx = types.SimpleNamespace(rich=lambda x: x, site=types.SimpleNamespace(domains={"d": {"info": {}, "tasks": {}, "screens": {"api": "API-LINE", "base": "abc", "screens": []}, "dir": Path(".")}}))
+        self.assertNotIn("API-LINE", render.sot_map(ctx, "d", {"S1"}, show_meta=False))
+
+    def test_task_screen_part_shows_only_the_map(self):
+        import types
+        from unittest import mock
+        import render
+        ctx = types.SimpleNamespace(domain="d", href=lambda p: p, site=types.SimpleNamespace(domain_page=lambda d: "d/index.html"))
+        with mock.patch.object(render, "task_sot_ids", return_value={"S1"}), mock.patch.object(render, "sot_map", return_value="<MAP>") as m:
+            self.assertEqual(render.screen_refs(ctx, {}), "<MAP>")
+        self.assertEqual(m.call_args.kwargs.get("show_meta"), False)
+
+
+class TaskSearchTest(unittest.TestCase):
+    """Search on a task page covers that task's pages 1–6 only, questions included, and opens with Ctrl/⌘+F."""
+
+    def test_index_scopes_entries_to_their_task_and_holds_questions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = Fixture(tmp)
+            t = json.loads(fx.task.read_text())
+            t["stages"]["grill"] = {"rounds": [{"id": "R1", "questions": [
+                {"id": "Q1", "title": "버튼 자리", "intent": "왜", "recommended": "a",
+                 "options": [{"value": "a", "label": "A"}], "decision": ["귀퉁이에 붙여요"]}]}]}
+            fx.task.write_text(json.dumps(t, ensure_ascii=False))
+            flow(fx.root, "build", str(fx.docs))
+            data = json.loads((fx.docs / "flow-search.js").read_text().split("= ", 1)[1].rstrip(";\n"))
+            q = [e for e in data if e["k"] == "질문"]
+            self.assertTrue(q and q[0]["s"] == "d/t" and "귀퉁이에 붙여요" in q[0]["x"])
+            self.assertIn('data-task="d/t"', (fx.docs / "d" / "t" / "02-grill.html").read_text())
+
+    def test_page_script_scopes_and_takes_ctrl_f(self):
+        js = (Path(__file__).resolve().parent.parent / "assets" / "page.js").read_text()
+        self.assertIn('e.key === "f"', js)
+        self.assertIn("dataset.task", js)
+        self.assertIn("e.s === SCOPE", js)
 
 
 class PartBlockTest(unittest.TestCase):

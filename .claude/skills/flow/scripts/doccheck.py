@@ -110,7 +110,8 @@ def statement_units(task):
             if b.get("type") == "text":
                 yield name, b.get("html", ""), None
             elif b.get("type") == "table":
-                code = set(b.get("code") or [])
+                # Command and image columns hold names and addresses, not statements.
+                code = set(b.get("code") or []) | set(b.get("images") or [])
                 for r, row in enumerate(b.get("rows") or [], 1):
                     yield f"{name} {r}행", " ".join(str(c) for i, c in enumerate(row) if i and i not in code), f"{key}/{id(b)}"
             elif b.get("type") == "checklist":
@@ -216,6 +217,10 @@ def exhaustive(task, out):
         bid = b.get("id", "")
         if st.get("conclusion") and BLOCK_ID.match(bid) and bid not in cited:
             out.append(("uncovered", "tasks 결론", f"결론이 [[{bid}]] {b.get('title', '')}를 다루지 않아요 — 결론만 읽어도 모든 Phase가 보여야 해요"))
+        tests = b.get("tests") if isinstance(b.get("tests"), dict) else {}
+        build = [it for it in b.get("items") or [] if not str(it.get("id", "")).endswith("-V")]
+        if st.get("status") != "done" and build and not (plain(tests.get("core")) and tests.get("items")):
+            out.append(("no-tests", bid, "테스트 계획이 없어요 — Phase의 tests에 핵심 테스트(core)와 테스트 항목(items)을 적어요. 문서만 바꾸는 Phase는 통과해야 할 점검 명령을 적어요"))
         for it in b.get("items") or []:
             if str(it.get("id", "")).endswith("-V"):
                 continue

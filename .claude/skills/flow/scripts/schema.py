@@ -28,7 +28,7 @@ SLOTS = {
         {"key": "scope", "type": "table", "title": "범위", "columns": ["항목", "이 작업", "근거"], "unique": True},
         {"key": "now", "type": "table", "title": "지금 구조", "columns": ["영역", "지금", "바꾸는 것", "근거"], "unique": True},
         {"key": "flow", "type": "diagram", "title": "서버 · 앱 흐름"},
-        {"key": "design", "type": "text", "title": "디자인"},
+        {"key": "design", "type": "table", "title": "디자인", "columns": ["화면", "링크", "이미지"], "widths": [1, 2, 3], "images": [2]},
         {"key": "problem-cause", "type": "text", "title": "증상과 원인", "repeat": True, "named": True},
         {"key": "problem-fixes", "type": "table", "title": "수정안", "columns": ["수정안", "바꾸는 곳", "장점", "단점"], "repeat": True, "named": True, "unique": True},
         {"key": "problem-pick", "type": "text", "title": "추천", "repeat": True, "named": True},
@@ -99,7 +99,7 @@ TITLES = {
     "plan": {"기획서 발췌": "sources", "사람과 정한 것": "sources", "인용": "sources", "범위": "scope",
              "지금 구조": "now", "서버 · 앱 흐름": "flow", "디자인": "design"},
     "verify": {"화면 밖 상태 확인": "states", "버그": "bugs"},
-    "done": {"PR 전": "pr", "서버 · 기획에 요청할 것": "requests"},
+    "done": {"PR 전": "pr", "완료 점검": "pr", "서버 · 기획에 요청할 것": "requests"},
     "release": {"배포": "deploy"},
 }
 EMPTY = {"", "없어요", "없음", "없습니다", "-", "—"}

@@ -100,17 +100,17 @@ small { font-size: var(--t-s); line-height: var(--l-s); }
 .page td table, .page td table tbody, .page td table tr, .page td table td { display: block; width: auto; min-width: 0; }
 .page td table { margin: var(--b) 0 0; }
 .page td table tr + tr { margin-top: calc(var(--b) * 2); }
-.page td table td { padding: 0; white-space: normal; font-size: 14px; line-height: var(--l-b); }
+.page td table td { padding: 0; white-space: normal; font-size: var(--t-b); line-height: var(--l-b); }
 .page td table td:first-child { font-size: var(--t-s); line-height: var(--l-s); color: var(--muted); }
 
 /* tables: rows apart by space and a shared top edge, no rules */
-table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: var(--l-b); }
+table { width: 100%; border-collapse: collapse; font-size: var(--t-b); line-height: var(--l-b); }
 th { text-align: left; font-weight: 600; font-size: var(--t-s); line-height: var(--l-s); color: var(--muted); padding: 0 var(--lh) var(--b) 0; vertical-align: bottom; }
 /* the window scrolls (the nav is fixed), so top: 0 sticks to the viewport */
 thead th { position: sticky; top: 0; z-index: 2; background: var(--bg); padding-top: var(--b); }
 td { padding: calc(var(--b) * 2) var(--lh) calc(var(--b) * 2) 0; vertical-align: top; }
 tbody tr:first-child td { padding-top: var(--b); }
-.tbl { font-size: 15px; }
+.tbl { font-size: var(--t-b); }
 .tbl td:first-child, .tbl th { white-space: nowrap; }
 .tbl.wrap { width: 100%; }
 .tbl tr[id] { scroll-margin-top: 48px; }
@@ -165,13 +165,24 @@ tr.ask td { background: color-mix(in srgb, var(--accent) 6%, transparent); }
 .check li > label { cursor: pointer; display: block; position: relative; font-weight: 600; }
 /* items sit inside their Phase: title > intent > files and reuse */
 .check li > label, .check .why, .check .rows { margin-left: var(--gutter); }
-.check .why { grid-column: 1 / -1; margin-top: var(--b); font-size: 15px; line-height: var(--l-b); }
+.check .why { grid-column: 1 / -1; margin-top: var(--b); font-size: var(--t-b); line-height: var(--l-b); }
 .check .why p { margin: 0; }
+/* a Phase reads 테스트 → 구현 → 검증: a small step label inside the Phase, its content indented under it */
+.page > h3.flow-step { grid-column: 1 / 13; margin: calc(var(--lh) * 1.5) 0 var(--b) var(--gutter); font-size: var(--t-s); line-height: var(--l-s); font-weight: 700; color: var(--muted); }
+.page > h2 + h3.flow-step { margin-top: calc(var(--b) * 2); }
+.page > h3.flow-step + * { margin-top: 0; }
+.tdd { grid-column: 1 / 13; margin-left: calc(var(--gutter) * 2); }
+.tdd .core { margin: 0; font-weight: 600; }
+.tdd .tests { margin: var(--b) 0 0; padding-left: 1.1em; }
+.tdd .tests li + li { margin-top: calc(var(--b) / 2); }
+.tdd .tfile { margin: var(--b) 0 0; color: var(--muted); }
+.page > h3.flow-step + .check li > label, .page > h3.flow-step + .check .why, .page > h3.flow-step + .check .rows { margin-left: calc(var(--gutter) * 2); }
+img.attach-img { display: block; max-width: 100%; height: auto; border-radius: 6px; box-shadow: 0 0 0 1px var(--hair); }
 .check li > label input { appearance: none; position: absolute; left: calc(-1 * var(--gutter)); top: 4px; width: 16px; height: 16px; margin: 0; border-radius: 4px; box-shadow: inset 0 0 0 1.5px var(--faint); background: var(--bg); cursor: pointer; }
 .check li > label input:checked { background: var(--fg); box-shadow: inset 0 0 0 3px var(--bg), 0 0 0 1.5px var(--fg); }
 .check li.done > label { color: var(--muted); }
 .check li > .k { justify-self: start; margin: var(--b) 0 0; }
-.check .rows { margin-top: var(--b); font-size: var(--t-s); line-height: var(--l-s); color: var(--muted); }
+.check .rows { margin-top: var(--b); font-size: var(--t-b); line-height: var(--l-b); color: var(--muted); }
 .check .rows > dd { color: var(--fg); }
 .check li .k + .k { margin-left: var(--b); }
 
@@ -190,7 +201,7 @@ tr.ask td { background: color-mix(in srgb, var(--accent) 6%, transparent); }
 .k.v-fail { background: var(--pin); color: #ffffff; }
 .k.v-partial { background: var(--st-now); color: #ffffff; }
 .k.v-blocked { background: var(--muted); color: #ffffff; }
-.q .said { color: var(--muted); font-size: 14px; }
+.q .said { color: var(--muted); font-size: var(--t-b); }
 .q .said::before { content: "“"; }
 .q .said::after { content: "”"; }
 .qf { margin-top: var(--b); }
@@ -203,17 +214,19 @@ tr.ask td { background: color-mix(in srgb, var(--accent) 6%, transparent); }
 .decided { margin: 0; padding-left: 1.1em; }
 .decided li + li { margin-top: calc(var(--b) / 2); }
 /* 05: the D checklist and attachments fold into one closed section under the PR */
-details.gate { grid-column: 1 / 13; margin-top: calc(var(--lh) * 3); }
+details.gate { grid-column: 1 / 13; margin-top: calc(var(--lh) * 3); font-size: 14px; line-height: 20px; }
+/* the folded checks are for the agent, not the reader: one smaller size throughout */
+details.gate .check li > label, details.gate .check .why, details.gate .check .rows, details.gate .check .rows > dt, details.gate h2 { font-size: 14px; line-height: 20px; }
 details.gate > summary { cursor: pointer; font-size: var(--t-s); line-height: var(--l-s); font-weight: 600; color: var(--muted); }
 details.gate[open] > summary { margin-bottom: var(--lh); }
 details.gate > .check { margin-top: 0; }
 /* a screen capture in a table cell (05 구현 화면): full cell width, image edge only */
 .page td a.shot { display: block; }
 .page td a.shot img { display: block; width: 100%; height: auto; border-radius: 6px; box-shadow: 0 0 0 1px var(--hair); }
-.q .rec-line, .sq .rec-line { font-size: 15px; margin-top: var(--b); }
+.q .rec-line, .sq .rec-line { font-size: var(--t-b); margin-top: var(--b); }
 .q .rec-line b, .sq .rec-line b { color: var(--accent); margin-right: var(--b); }
 .q .opts { display: flex; gap: var(--b); flex-wrap: wrap; margin: calc(var(--b) * 2) 0 var(--b); }
-.q .opts label { position: relative; padding: 6px 14px; cursor: pointer; font-size: 14px; background: var(--tint); border-radius: 6px; }
+.q .opts label { position: relative; padding: 6px 14px; cursor: pointer; font-size: var(--t-b); background: var(--tint); border-radius: 6px; }
 .q .opts label:hover { background: var(--tint-2); }
 .q .opts label.rec::after { content: ""; position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 .q .opts label:has(input:checked) { background: var(--fg); color: var(--bg); }
@@ -268,14 +281,14 @@ details.gate > .check { margin-top: 0; }
 .row > h3 a { text-decoration: none; }
 .row > h3 a:hover { text-decoration: underline; }
 .row > h3 small { display: block; font-weight: 400; color: var(--muted); margin-top: 2px; }
-.row > div { grid-column: 1 / 13; font-size: 15px; }
+.row > div { grid-column: 1 / 13; font-size: var(--t-b); }
 .st-dot { display: inline-flex; align-items: center; gap: var(--b); font-size: 12px; color: var(--muted); }
 .st-dot::before { content: ""; width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--faint); }
 .st-dot.done::before { background: var(--st-done); box-shadow: none; }
 .st-dot.now::before { background: var(--st-now); box-shadow: none; }
 .st-dot.ask::before { background: var(--st-ask); box-shadow: none; }
 .st-dot.ask { color: var(--st-ask); }
-.legacy-list { list-style: none; padding: 0; margin: 0; font-size: 14px; }
+.legacy-list { list-style: none; padding: 0; margin: 0; font-size: var(--t-b); }
 .legacy-list li + li { margin-top: 4px; }
 
 /* PRD quotes: source in the label column, its sentences beside it */
@@ -399,7 +412,7 @@ a.ref.broken { background: transparent; box-shadow: inset 0 0 0 1px var(--accent
 .cols { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gutter); margin-top: var(--lh); }
 .cols > .shot { grid-column: 1 / 5; }
 .cols > div:last-child { grid-column: 5 / 13; min-width: 0; }
-.cols h3 { font-size: 14px; line-height: var(--l-b); font-weight: 700; margin: calc(var(--lh) * 1.5) 0 var(--b); }
+.cols h3 { font-size: var(--t-s); line-height: var(--l-b); font-weight: 700; margin: calc(var(--lh) * 1.5) 0 var(--b); }
 .cols > div:last-child > h3:first-child { margin-top: 0; }
 .shot { position: sticky; top: 64px; align-self: start; max-height: calc(100vh - 80px); overflow: auto; background: var(--tint); border-radius: 10px; padding: 16px; scroll-behavior: smooth; }
 .fig { position: relative; margin: 0 auto; max-width: 100%; }
@@ -424,8 +437,8 @@ tbody tr[data-i] { cursor: pointer; scroll-margin-top: 96px; }
 .page > .meta + .cols { margin-top: 0; }
 
 /* case tables: what the person sees in each state, drawn with the app's own pieces */
-.lead { color: var(--muted); font-size: 14px; margin: 0 0 var(--lh); }
-.sec > h3 { font-size: 15px; font-weight: 700; margin: 0 0 var(--b); }
+.lead { color: var(--muted); font-size: var(--t-b); margin: 0 0 var(--lh); }
+.sec > h3 { font-size: var(--t-b); font-weight: 700; margin: 0 0 var(--b); }
 .cases td.sit { width: 22%; }
 .cases td.st-cell { width: 112px; white-space: nowrap; }
 tr.gone td { color: var(--muted); }
@@ -463,8 +476,8 @@ tr.gone td.sit { text-decoration: line-through; text-decoration-color: var(--fai
 .shot-img.wide img { width: 100%; max-width: 760px; cursor: zoom-in; }
 .live .shot-img.wide { margin-top: 10px; }
 .live .shot-img.wide + .shot-img.wide { margin-top: 14px; }
-.bridge { background: var(--tint); border-radius: 8px; padding: 12px 18px; font-size: 15px; }
-.q-ctx { margin: var(--b) 0 0; padding: 0; list-style: none; font-size: 14px; color: var(--muted); }
+.bridge { background: var(--tint); border-radius: 8px; padding: 12px 18px; font-size: var(--t-b); }
+.q-ctx { margin: var(--b) 0 0; padding: 0; list-style: none; font-size: var(--t-b); color: var(--muted); }
 .q-ctx li { display: grid; grid-template-columns: 72px 1fr; gap: 8px; }
 .q-ctx b { font-weight: 600; color: var(--fg); font-size: 12px; }
 .q-grid.has-live { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; align-items: start; }
@@ -481,7 +494,7 @@ body.share { padding-left: 0; }
 .sq .qf { display: grid; grid-template-columns: 7em minmax(0, 1fr); column-gap: var(--gutter); }
 .sq .qf > dt { grid-column: 1; }
 .sq .qf > dd { grid-column: 2; }
-.sq-opts { margin: 10px 0 0; padding-left: 20px; font-size: 15px; }
+.sq-opts { margin: 10px 0 0; padding-left: 20px; font-size: var(--t-b); }
 .share .head .meta { margin-bottom: 8px; }
 .k-rec { font-size: 11px; font-weight: 700; color: var(--accent); margin-left: 6px; }
 .sq-preview { margin-top: 14px; }
@@ -519,9 +532,9 @@ table.flowmap td { vertical-align: top; }
 table.flowmap td:first-child { white-space: nowrap; }
 
 /* legacy .md view page */
-.page > .mdview { grid-column: 1 / 11; font-size: 15px; line-height: var(--l-b); }
+.page > .mdview { grid-column: 1 / 11; font-size: var(--t-b); line-height: var(--l-b); }
 .mdview h1, .mdview h2, .mdview h3, .mdview h4 { line-height: 1.3; letter-spacing: -0.015em; margin: 40px 0 12px; }
-.mdview h1 { font-size: 26px; } .mdview h2 { font-size: 20px; } .mdview h3 { font-size: 16px; } .mdview h4 { font-size: 14px; }
+.mdview h1 { font-size: 26px; } .mdview h2 { font-size: 20px; } .mdview h3 { font-size: 16px; } .mdview h4 { font-size: var(--t-s); }
 .mdview p, .mdview ul, .mdview ol, .mdview table, .mdview blockquote, .mdview pre { margin: 0 0 16px; }
 .mdview ul, .mdview ol { padding-left: 22px; }
 .mdview li > input[type=checkbox] { margin-right: 6px; }

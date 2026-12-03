@@ -26,7 +26,7 @@ def task():
                 {"slot": "sources", "type": "quote", "items": [{"text": "목록을 보여 준다.", "source": "2-1"}]},
                 {"slot": "scope", "type": "table", "rows": [["목록", "함", "기획서 2-1"], ["상세", "안 함", "기획서 2-2"]]},
                 {"slot": "now", "type": "table", "rows": [["목록 화면", "앱 훅 <code>useList</code>가 서버 목록을 읽어요", "빈 상태를 더해요", "기획서에 빈 상태가 있어요"]]},
-                {"slot": "design", "type": "text", "html": "Figma <code>1:2</code>"}]},
+                {"slot": "design", "type": "table", "rows": [["목록", "[Figma](https://www.figma.com/design/k?node-id=1-2)", "-"]]}]},
             "screen": {"status": "done", "summary": "행 1개", "conclusion": ["목록 [[S1]]을 정했어요."]},
             "tasks": {"status": "now", "summary": "Phase 1개", "conclusion": ["화면: 빈 목록 안내를 그려요 [[P1]]."], "blocks": [
                 {"slot": "phase", "type": "checklist", "id": "P1", "title": "Phase 1 · 화면", "items": [
@@ -61,7 +61,7 @@ class ValidateTest(unittest.TestCase):
 
     def test_wrong_type_fails(self):
         t = task()
-        t["stages"]["plan"]["blocks"][3] = {"slot": "design", "type": "table", "rows": []}
+        t["stages"]["plan"]["blocks"][3] = {"slot": "design", "type": "text", "html": "글로 쓴 설명"}
         self.assertIn("slot-type", kinds(t))
 
     def test_columns_other_than_the_slots_fail(self):
@@ -126,7 +126,7 @@ class ValidateTest(unittest.TestCase):
 class InferTest(unittest.TestCase):
     def test_known_titles_map_to_slots(self):
         cases = [("plan", {"type": "quote", "title": "기획서 발췌"}, "sources"),
-                 ("plan", {"type": "text", "title": "디자인"}, "design"),
+                 ("plan", {"type": "table", "title": "디자인"}, "design"),
                  ("plan", {"type": "table", "title": "지금 구조"}, "now"),
                  ("plan", {"type": "diagram", "title": "서버 · 앱 흐름"}, "flow"),
                  ("tasks", {"type": "checklist", "id": "P3", "title": "Phase 3 · 화면"}, "phase"),

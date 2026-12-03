@@ -354,7 +354,7 @@ def shell(ctx, title, nav, body, wide=False, answers=None, shared=None, kind=Non
         f"<title>{esc(title)}</title><link rel=\"stylesheet\" href=\"{FONTS}\"><style>\n{asset('page.css')}</style>{mock_theme(ctx)}{user_style(ctx)}</head>\n<body>\n"
         '<script>try{if(localStorage.getItem("flow-nav-collapsed")==="1")document.body.classList.add("collapsed")}catch(e){}</script>\n'
         '<button class="navtoggle" id="navtoggle" title="목록 접기/펴기 ([ 키)" aria-label="목록 접기/펴기">☰</button>\n'
-        f'<aside class="nav">{nav}</aside>\n<main class="page{" wide" if wide else ""}{f" {kind}" if kind else ""}">\n{body}\n</main>\n'
+        f'<aside class="nav">{nav}</aside>\n<main class="page{" wide" if wide else ""}{f" {kind}" if kind else ""}"{f' data-task="{esc(ctx.domain)}/{esc(ctx.task)}"' if getattr(ctx, "task", None) else ""}>\n{body}\n</main>\n'
         '<div class="savebar" id="savebar" hidden></div><div class="peek" id="peek" hidden></div><div class="toast" id="toast"></div>\n'
         f'<script type="application/json" id="flow-data">{data}</script>\n'
         f'<script src="{ctx.href(SEARCH_FILE)}"></script>\n<script>\n{asset("page.js")}</script>\n</body></html>\n'
@@ -406,7 +406,20 @@ def checklist(ctx, block):
                      f'<span><b>{ctx.rich(it.get("title", ""))}</b></span></label>{srv}{why}{rows}</li>')
     hid = f' id="{esc(block["id"])}"' if block.get("id") else ""
     empty = '<li class="note">아직 없어요.</li>'
-    return f'<h2{hid}>{esc(block.get("title", ""))}</h2><ul class="check">{"".join(items) or empty}</ul>'
+    head = f'<h2{hid}>{esc(block.get("title", ""))}</h2>' if block.get("title") else ""
+    tests = block.get("tests") if isinstance(block.get("tests"), dict) else None
+    if not tests:
+        return f'{head}<ul class="check">{"".join(items) or empty}</ul>'
+    # A Phase reads 테스트 → 구현 → 검증: the tests written first, the items, then the P<n>-V check.
+    ids = [it.get("id", "") for it in block.get("items", [])]
+    build = "".join(h for h, i in zip(items, ids) if not str(i).endswith("-V"))
+    check = "".join(h for h, i in zip(items, ids) if str(i).endswith("-V"))
+    listed = "".join(f"<li>{ctx.rich(x)}</li>" for x in tests.get("items") or [])
+    where = f'<p class="tfile">{ctx.rich(tests["file"])}</p>' if tests.get("file") else ""
+    tdd = (f'<h3 class="flow-step">테스트</h3><div class="tdd"><p class="core">{ctx.rich(tests.get("core", ""))}</p>'
+           f'<ul class="tests">{listed}</ul>{where}</div>')
+    out = head + tdd + f'<h3 class="flow-step">구현</h3><ul class="check">{build or empty}</ul>'
+    return out + (f'<h3 class="flow-step">검증</h3><ul class="check">{check}</ul>' if check else "")
 
 
 ROW_ORDER = ("파일", "SOT", "재사용", "패턴", "테스트", "실패 커밋", "증상", "재현", "원인", "blocker")
@@ -995,7 +1008,7 @@ def routes_block(ctx, b):
             f'<table class="tbl"><thead><tr><th>경로</th><th>기능</th><th>파일</th><th>시트</th><th>API</th></tr></thead><tbody>{trs}</tbody></table>')
 
 
-def sot_map(ctx, d, only=None):
+def sot_map(ctx, d, only=None, show_meta=True):
     """The domain's SOT map; with `only`, just the screens and rows whose IDs are in it."""
     dom = ctx.site.domains[d]
     sot = dom["screens"]
@@ -1063,8 +1076,8 @@ def sot_map(ctx, d, only=None):
                      f'<p class="meta">Figma <code>{esc(s.get("figma", ""))}</code></p>{entry_html(ctx, s)}<div class="cols{" landscape" if land else ""}">{shot}<div>{variants}{tables}{off}</div></div>'
                      f'{api_boxes(ctx, s, only)}{param_boxes(ctx, s)}')
     chips = "".join(f"<span>{esc(k)} {v}</span>" for k, v in counts.items())
-    meta = " · ".join(x for x in (f"API <code>{esc(sot['api'])}</code>" if sot.get("api") else "",
-                                  f"기준 {esc(sot['base'])}" if sot.get("base") else "") if x)
+    meta = " · ".join(x for x in (f"API {ctx.rich(sot['api'])}" if sot.get("api") else "",
+                                  f"기준 {esc(sot['base'])}" if sot.get("base") else "") if x) if show_meta else ""
     return f'{f"<p class=meta>{meta}</p>" if meta else ""}{f"<div class=sum>{chips}</div>" if chips else ""}{"".join(parts)}' or '<p class="note">아직 SOT 맵이 없어요.</p>'
 
 
@@ -1318,7 +1331,7 @@ def screen_refs(ctx, task):
     full = f'<a href="{ctx.href(ctx.site.domain_page(ctx.domain))}">도메인 SOT 맵 전체</a>'
     if not seen:
         return f"<h2>SOT 맵</h2><p>이 작업이 가리키는 행이 아직 없어요. {full}</p>"
-    return f'<p class="meta">이 작업이 가리키는 화면과 행만 보여요 · {full}</p>{sot_map(ctx, ctx.domain, seen)}'
+    return sot_map(ctx, ctx.domain, seen, show_meta=False)
 
 
 def page_conclusion(task, keys):
@@ -1351,7 +1364,7 @@ def unconfirmed_section(ctx, task):
             f'<ul class="check">{"".join(lis)}</ul></section>')
 
 
-def attached(ctx, key, st):
+def attached(ctx, key, st, skip_empty=False):
     """Everything attached to a core stage — stages.<key>.ext.<id> — whoever attached it. The title and
     field names come from the task itself, so a teammate without the attaching person's settings reads it
     the same way; the settings only add the fields still missing."""
@@ -1366,11 +1379,19 @@ def attached(ctx, key, st):
         inferred = set(ext.get("inferred") or [])
         names = list(dict.fromkeys((a["fields"] if a else []) + [k for k in ext if k not in ("title", "unknown", "inferred")]
                                    + list(unknown)))
-        rows = []
+        if skip_empty and not any(f in ext for f in names):
+            continue
+        rows, shown = [], ""
         for f in names:
             if f in ext:
                 v = ext[f]
                 val = esc(v) if isinstance(v, (str, int, float)) else f"<code>{esc(json.dumps(v, ensure_ascii=False))}</code>"
+                if isinstance(v, str) and re.match(r"^[\w./-]+\.html$", v) and (ctx.site.domains[ctx.domain]["dir"] / v).exists():
+                    shown += diagram(ctx, {"src": v, "height": 760})
+                    continue
+                if isinstance(v, str) and IMAGE.match(v):
+                    shown += f'<img class="attach-img" src="{esc(ctx.href(f"{ctx.domain}/{v}") if not v.startswith("http") else v)}" alt="{esc(f)}">'
+                    continue
                 tag = ' <span class="k pend">추정</span>' if f in inferred else ""
             elif f in unknown:
                 val, tag = "", f' <span class="k out">모름 · {esc(unknown[f])}</span>'
@@ -1378,8 +1399,8 @@ def attached(ctx, key, st):
                 val, tag = '<span class="note">아직 없어요</span>', ""
             rows.append(f"<tr><td><code>{esc(f)}</code></td><td>{val}{tag}</td></tr>")
         title = str(ext.get("title") or (a and a["title"]) or pid)
-        out += (f'<h2>붙임 · {esc(title)}</h2>'
-                f'<table class="tbl"><tbody>{"".join(rows) or "<tr><td>아직 없어요</td></tr>"}</tbody></table>')
+        table = f'<table class="tbl"><tbody>{"".join(rows)}</tbody></table>' if rows else ""
+        out += f'<h2>붙임 · {esc(title)}</h2>{shown}{table or ("" if shown else "<p class=note>아직 없어요</p>")}'
     return out
 
 
@@ -1415,7 +1436,7 @@ def stage_blocks(ctx, key, st):
     rest = blocks(ctx, {**st, "blocks": [b for b in st["blocks"] if b not in gate]})
     items = [it for b in gate for it in b.get("items", [])]
     done = sum(1 for it in items if it.get("done"))
-    inner = "".join(checklist(ctx, b) for b in gate) + attached(ctx, key, st)
+    inner = "".join(checklist(ctx, {**b, "title": ""}) for b in gate) + attached(ctx, key, st, skip_empty=True)
     return rest + f'<details class="gate"><summary>완료 점검 {done}/{len(items)}</summary>{inner}</details>'
 
 
@@ -1593,13 +1614,16 @@ def search_index(site):
     """Every searchable thing → one entry: kind, title, where, link from the docs root, text, badges."""
     out = []
 
+    scope = ""
+
     def add(kind, title, where, url, text="", badges=None):
-        out.append({"k": kind, "t": title, "w": where, "u": url, "x": text[:4000], "b": badges or []})
+        out.append({"k": kind, "t": title, "w": where, "u": url, "x": text[:4000], "b": badges or [], "s": scope})
 
     for d, dom in site.domains.items():
         dname = dom["info"].get("title") or d
         add("도메인", dname, "", site.domain_page(d))
         for t, task in dom["tasks"].items():
+            scope = f"{d}/{t}"
             tname = task.get("title") or t
             add("작업", f"{t} {tname}", dname, site.task_page(d, t), search_text(task.get("intent", "")))
             for key, st in (task.get("stages") or {}).items():
@@ -1627,6 +1651,16 @@ def search_index(site):
                                 search_text(it.get("rows", [])), search_badges(it))
                     elif b.get("type") == "text" and b.get("html"):
                         add("글", bt, where, page, search_text(b["html"]), search_badges(b["html"]))
+                    elif b.get("type") == "quote":
+                        for it in b.get("items", []):
+                            add("인용", search_text(it.get("source", "") or bt), f"{where} › {bt or '인용'}", page, search_text(it))
+                for r in st.get("rounds") or []:
+                    for q in r.get("questions") or []:
+                        tag = f"{r.get('id')}-{q.get('id')}"
+                        body = [q.get("intent", ""), decision_text(q.get("decision")), (q.get("reason") or {}).get("text", ""),
+                                q.get("appliedTo", ""), q.get("recommendation", "")]
+                        add("질문", f"{tag} {search_text(q.get('title', ''))}", where, f"{page}#{tag}", search_text(body))
+            scope = ""
     return out
 
 

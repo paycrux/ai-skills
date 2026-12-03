@@ -278,3 +278,11 @@ Then, before continuing:
    printed map, plain question numbers → `[[R1-Q2]]`.
 2. Turn `text` blocks that are really tables or quotes into `table` / `quote` blocks.
 3. `flow.py changes` for the inbox marks, `flow.py build`, `flow.py check`.
+
+## Search in a page
+
+Every page has a search (the 검색 button, `Ctrl+F` / `⌘F`, `/` or `⌘K`). On a task page it covers only
+that task's pages 1–6 — conclusions, table rows, plan items, quotes, text blocks and question cards — never
+another task or domain; filters narrow it by what to match (이름 · 내용), kind, verdict and stage. The root
+and domain pages search every document.
+

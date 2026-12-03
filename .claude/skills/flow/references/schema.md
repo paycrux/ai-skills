@@ -31,13 +31,13 @@ A slot not marked *repeat* holds one block: add rows to it instead of opening a 
 | `plan` | `scope` | table | 범위 | 항목 · 이 작업 · 근거 | One row per feature. 이 작업 is `함`, `안 함` or `질문`. Out-of-scope work is a `안 함` row, never a separate text block |
 | `plan` | `now` | table | 지금 구조 | 영역 · 지금 · 바꾸는 것 · 근거 | One row per area of the code (screen, store, daemon, server). 지금 is the current behavior, 바꾸는 것 the change and what it is for, 근거 the `file:line` read with what it is (`데몬 MCP 서버 <code>conductorMcp.ts:191</code>`). App and server areas share this one table |
 | `plan` | `flow` | diagram | 서버 · 앱 흐름 | `src`, `height` | The Archify sequence (SKILL.md Step 1) |
-| `plan` | `design` | text | 디자인 | `html` | Where the design lives: Figma nodes, drafts |
+| `plan` | `design` | table | 디자인 | 화면 · 링크 · 이미지 | Links (`[Figma](url)`) and images only, one row per screen — no prose. The 이미지 cell shows the image |
 | `plan` | `problem-cause` | text, repeat | `<name>` · 증상과 원인 | `name`, `html` | A new problem in an unfinished task: symptom, cause, `file:line` evidence |
 | `plan` | `problem-fixes` | table, repeat | `<name>` · 수정안 | 수정안 · 바꾸는 곳 · 장점 · 단점 | One row per candidate fix |
 | `plan` | `problem-pick` | text, repeat | `<name>` · 추천 | `name`, `html` | The recommended fix and why |
 | `grill` | `cases` | cases, repeat | its own `title` | `questions.md` § Draw the cases first | One table per screen state family |
 | `tasks` | `routes` | routes | 화면 경로 | written by `flow.py routes` | |
-| `tasks` | `phase` | checklist, repeat | its own `title` (`Phase 2 · 화면`) | `id: P<n>`, `items` | One Phase |
+| `tasks` | `phase` | checklist, repeat | its own `title` (`Phase 2 · 화면`) | `id: P<n>`, `tests`, `items` | One Phase, drawn 테스트 → 구현 → 검증. `tests`: `core` (the one behavior kept), `items` (test cases), `file` |
 | `verify` | `states` | checklist | 화면 밖 상태 확인 | `items` | |
 | `verify` | `bugs` | checklist | 버그 | `items` | |
 | `done` | `changes` | text, repeat | group 구현사항, each block's own `title` (optional) | `html`: a `<ul>` | The PR's 구현사항, one block per PR subsection, the same lines as the PR |
@@ -140,6 +140,7 @@ A cell holds plain lines, one fact per line, joined with `<br>`.
 | `quote-split`, `same-columns` | One classification split in two. Blocks of one repeat slot (one scenario table per group) share their columns by design and are not reported |
 | `slot-option`, `no-title`, `no-name` | A block setting what its slot fixes (`widths`, `rowIds` …); a `titled` or `named` repeat block without its group name |
 | `verdict-value`, `conclusion-shape` | A verdict cell outside its list; an integration test conclusion that is not the labelled table (상태 · 목표 · 검증 환경 · 달성 · 링크) |
+| `no-tests` | A Phase of an unfinished plan with items but no `tests` (`core` and `items`) |
 | `no-intent` | An item of an unfinished plan with no `의도` row (`P<n>-V` items are exempt) |
 | `cell-nest`, `cell-label`, `cell-prose` | The cell rules above |
 | `packed`, `uncovered`, `no-file` | A conclusion line with several Phases; a Phase no conclusion line covers; an item with no file (fold it into its `P<n>-V`) |
