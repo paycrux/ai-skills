@@ -9,7 +9,7 @@
     python3 flow.py brief <docs>/<domain>/tasks/<task>.json [--stage KEY]   what Claude reads to resume
     python3 flow.py changes <docs | docs/domain>            what the person changed ("by": "user")
     python3 flow.py clear <file.json> [--id ID]...            drop "by": "user" once handled
-    python3 flow.py check <docs | docs/domain>
+    python3 flow.py check <docs | docs/domain> [--strict]   --strict also fails on a finished task's document rules
     python3 flow.py export <docs>/<domain>/tasks/<task>.json --to plan|backend --format html|md [-o FILE] [--copy]
     python3 flow.py migrate <docs> [--apply] [--v1 <old-task-dir> --domain ID [--title "..."] [--keep]]
     python3 flow.py merge-xml <base.xml> <expanded.xml>... -o <out.xml>
@@ -55,6 +55,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import browser  # noqa: E402
+import doccheck  # noqa: E402
 import feature as feat  # noqa: E402
 import migrate  # noqa: E402
 import render  # noqa: E402
@@ -598,6 +599,17 @@ def record_problems(t, rel, problems):
                     problems.append(f"{rel} {it.get('id')}: unknown에는 무엇이 없어서 모르는지 적어요")
 
 
+def doc_rules(doms):
+    """doccheck on every task → (problems of live tasks, problems of finished ones)."""
+    live, done = [], []
+    for d in doms:
+        for f in task_files(d):
+            t = read_json(f)
+            out = done if t.get("pruned") or finished(t) else live
+            out += [f"{d.name}/tasks/{f.name} {where}: {msg}" for _, where, msg in doccheck.task_problems(t)]
+    return live, done
+
+
 def unknown_notes(doms):
     notes = []
     for d in doms:
@@ -847,6 +859,14 @@ def cmd_check(args):
     problems += [f"HTML: {s} — flow.py build {docs}" for s in render.stale(docs)]
     notes, drift = plan_drift(docs, doms)
     problems += drift + repro_problems(docs, doms)
+    doc_live, doc_done = doc_rules(doms)
+    problems += doc_live
+    if getattr(args, "strict", False):
+        problems += doc_done
+    elif doc_done:
+        print(f"문서 점검 {len(doc_done)}건 (끝난 작업이라 실패로 치지 않아요 — --strict면 실패)")
+        for n in doc_done:
+            print(f"- {n}")
     unknown = unknown_notes(doms)
     if unknown:
         print(f"모르는 값 {len(unknown)}건 (수집할 수 없어 비워 둔 칸 — 실패로 치지 않아요)")
@@ -1464,6 +1484,8 @@ def main():
     for name, fn in (("changes", cmd_changes), ("check", cmd_check)):
         p = sub.add_parser(name)
         p.add_argument("target")
+        if name == "check":
+            p.add_argument("--strict", action="store_true")
         p.set_defaults(fn=fn)
     p = sub.add_parser("export")
     p.add_argument("task")

@@ -63,7 +63,7 @@ class Fixture:
 
     def plan(self, status, items):
         t = json.loads(self.task.read_text())
-        t["stages"]["tasks"] = {"status": status, "summary": "s", "conclusion": ["c"],
+        t["stages"]["tasks"] = {"status": status, "summary": "s", "conclusion": ["c [[P1]]"],
                                 "blocks": [{"type": "checklist", "id": "P1", "title": "P1", "items": items}]}
         self.task.write_text(json.dumps(t, ensure_ascii=False))
         flow(self.root, "build", str(self.docs))
@@ -345,7 +345,7 @@ class SharedBranchTest(unittest.TestCase):
             flow(fx.root, "task", str(fx.docs / "d"), "u", "--title", "Second", "--type", "기능 수정", "--stages", "tasks")
             second = fx.docs / "d" / "tasks" / "u.json"
             t = json.loads(second.read_text())
-            t["stages"]["tasks"] = {"status": "done", "summary": "s", "conclusion": ["c"], "blocks": [
+            t["stages"]["tasks"] = {"status": "done", "summary": "s", "conclusion": ["c [[P1]]"], "blocks": [
                 {"type": "checklist", "id": "P1", "title": "P1", "items": [dict(item("P1-1", "src/b.ts"), done=True)]}]}
             second.write_text(json.dumps(t, ensure_ascii=False))
             flow(fx.root, "build", str(fx.docs))
@@ -633,7 +633,7 @@ class WorkflowTest(unittest.TestCase):
         flow(self.fx.root, "add", str(self.fx.task), "grill")
         t = json.loads(self.fx.task.read_text())
         t["ext"] = {"mine": {"minutes": 30}}
-        t["stages"]["tasks"] = {"status": "done", "summary": "s", "conclusion": ["c"], "blocks": [
+        t["stages"]["tasks"] = {"status": "done", "summary": "s", "conclusion": ["c [[P1]]"], "blocks": [
             {"type": "checklist", "id": "P1", "title": "P1", "items": [
                 {"id": "P1-1", "title": "a", "done": True, "rows": [["메모", "x"]], "ext": {"mine": {"id": "P1-1"}}}]}]}
         t["intent"] = [{"text": "i", "state": "confirmed", "basis": "b"}]
@@ -658,7 +658,7 @@ class WorkflowTest(unittest.TestCase):
         t["stages"]["grill"] = {"rounds": [{"id": "R1", "title": "r", "questions": [
             {"id": "Q1", "title": "q", "intent": "i", "recommended": "yes", "answer": {"choice": "yes"},
              "decision": "d", "reason": {"text": "대화에서 유추", "by": "inferred"}, "appliedTo": "[[P1-1]]"}]}]}
-        t["stages"]["tasks"] = {"status": "done", "summary": "s", "conclusion": ["c"], "blocks": [
+        t["stages"]["tasks"] = {"status": "done", "summary": "s", "conclusion": ["c [[P1]]"], "blocks": [
             {"type": "checklist", "id": "P1", "title": "P1", "items": [
                 {"id": "P1-1", "title": "a", "done": True, "by": "inferred", "rows": [["파일", "<code>src/a.ts</code>"]]}]}]}
         self.fx.task.write_text(json.dumps(t, ensure_ascii=False))

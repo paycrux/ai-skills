@@ -7,7 +7,7 @@ from pathlib import Path
 
 import feature as feat
 import workflow
-from model import (CORE_PAGES, DEFAULT_OPTIONS, ITEM_ID, KIND, PAGES, REASON_BY, REF, STAGE_TITLE, STATE_LABEL, UNSURE, domains_of,
+from model import (CORE_PAGES, DEFAULT_OPTIONS, checklist_count, ITEM_ID, KIND, PAGES, REASON_BY, REF, STAGE_TITLE, STATE_LABEL, UNSURE, domains_of,
                    frame_boxes, git, grill_state, page_file, page_state, parse_ref, place, plain, read_json, stage_state,
                    task_files, task_items, task_pages, task_state, unconfirmed, walk_refs)
 
@@ -294,7 +294,16 @@ def user_style(ctx):
     return out
 
 
+BLOCK_START = re.compile(r"(?<!\n)(?=<(?:li|tr|h[1-4]|p|section|details|dl|dt|table|aside|main)[\s>])")
+
+
+def lines(html):
+    """One block per source line — a checker that reports by line can then say where a sentence is."""
+    return BLOCK_START.sub("\n", html)
+
+
 def shell(ctx, title, nav, body, wide=False, answers=None, shared=None):
+    nav, body = lines(nav), lines(body)
     texts = {who: x["md"] for who, x in (shared or {}).items()}
     data = json.dumps({"refs": ctx.refs, "answers": answers, "share": texts}, ensure_ascii=False).replace("</", "<\\/")
     return (
@@ -328,15 +337,22 @@ def export_menu(ctx, d, t, shared):
             '그림이 든 HTML 파일이 필요하면 Claude에게 “기획 공유본 HTML 만들어줘”라고 하면 돼요 (<code>flow.py export</code>).</p></div></details>')
 
 
-def conclusion(ctx, status, items=None, lis=None):
+def conclusion(ctx, status, items=None, lis=None, groups=None):
+    """groups: [(label, items)] when one page shows several stages — each stage's lines under its own name."""
+    if groups and len([g for g in groups if g[1]]) > 1:
+        body = "".join(f'<div class="cgroup"><h3>{esc(label)}</h3><ul>{"".join(f"<li>{ctx.rich(c)}</li>" for c in its)}</ul></div>'
+                       for label, its in groups if its)
+        return f'<section class="conclusion" data-status="{esc(status)}"><h2>결론</h2><div class="cbody">{body}</div></section>'
+    if groups:
+        items = [c for _, its in groups for c in its]
     lis = lis if lis is not None else "".join(f"<li>{ctx.rich(c)}</li>" for c in items or [])
-    return f'<section class="conclusion" data-status="{esc(status)}"><h2>결론</h2><ul>{lis or "<li>아직 없어요.</li>"}</ul></section>'
+    return f'<section class="conclusion" data-status="{esc(status)}"><h2>결론</h2><ul class="cbody">{lis or "<li>아직 없어요.</li>"}</ul></section>'
 
 
 def checklist(ctx, block):
     items = []
     for it in block.get("items", []):
-        rows = "".join(f'<li><span class="label">{esc(a)}:</span> {ctx.rich(b)}</li>' for a, b in it.get("rows", []))
+        rows = row_list(ctx, it.get("rows", []))
         srv = '<span class="k ans srv">사람이 체크 · 반영 전</span>' if it.get("by") == "user" else ""
         if it.get("by") == "inferred":
             srv += '<span class="k pend">추정 · 사람 확인 전</span>'
@@ -344,10 +360,24 @@ def checklist(ctx, block):
             srv += f'<span class="k out">모름 · {esc(it["unknown"])}</span>'
         items.append(f'<li id="{esc(it["id"])}" class="{"done" if it.get("done") else ""}"><label>'
                      f'<input type="checkbox" data-check="{esc(it["id"])}"{" checked" if it.get("done") else ""}> '
-                     f'<span><b>{ctx.rich(it.get("title", ""))}</b></span></label>{srv}{f"<ul>{rows}</ul>" if rows else ""}</li>')
+                     f'<span><b>{ctx.rich(it.get("title", ""))}</b></span></label>{srv}{rows}</li>')
     hid = f' id="{esc(block["id"])}"' if block.get("id") else ""
     empty = '<li class="note">아직 없어요.</li>'
     return f'<h2{hid}>{esc(block.get("title", ""))}</h2><ul class="check">{"".join(items) or empty}</ul>'
+
+
+def row_list(ctx, rows):
+    """Item rows as label | value on the grid; a label repeated in a row of rows is written once."""
+    out, last = [], None
+    for row in rows:
+        if len(row) < 2:
+            continue
+        a, b = row[0], row[1]
+        if a != last:
+            out.append(f"<dt>{esc(a)}</dt>")
+        out.append(f"<dd>{ctx.rich(b)}</dd>")
+        last = a
+    return f'<dl class="rows">{"".join(out)}</dl>' if out else ""
 
 
 def quotes(ctx, items):
@@ -946,22 +976,32 @@ def task_index(site, d, t, shared=None):
             continue
         if k == "grill":
             lis = grill_conclusion(ctx, task["stages"]["grill"], s)
+            body = f"<ul>{lis}</ul>" if lis else ""
         else:
-            lis = "".join(f"<li>{ctx.rich(c)}</li>" for c in page_conclusion(task, keys)) or "<li>아직 없어요.</li>"
+            groups = [(STAGE_TITLE.get(x, x), task["stages"][x].get("conclusion") or []) for x in keys if x in task["stages"]]
+            groups = [g for g in groups if g[1]]
+            if len(groups) > 1:
+                body = "".join(f'<div class="cgroup"><h3>{esc(label)}</h3><ul>{"".join(f"<li>{ctx.rich(c)}</li>" for c in its)}</ul></div>'
+                               for label, its in groups)
+            else:
+                body = "<ul>" + ("".join(f"<li>{ctx.rich(c)}</li>" for c in page_conclusion(task, keys)) or "<li>아직 없어요.</li>") + "</ul>"
         cards.append(f'<section class="stage-card {s["status"]}"><h2><a href="{fname}"><span class="n">{n}</span>{esc(title)}</a>'
-                     f'<span class="st">{esc(plain_refs(s["summary"]))}</span></h2>{f"<ul>{lis}</ul>" if lis else ""}</section>')
-    meta = " · ".join(x for x in (feature_meta(ctx, task), esc(dom["info"].get("title", d)), esc(t), esc(task.get("type", "")),
-                                  f"<code>{esc(task['branch'])}</code>" if task.get("branch") else "") if x)
+                     f'<span class="st">{meta_spans(stage_bits(task, keys))}</span></h2><div class="cbody">{body}</div></section>')
+    meta = meta_spans([feature_meta(ctx, task), esc(dom["info"].get("title", d)), esc(t), esc(task.get("type", "")),
+                       f"브랜치 <code>{esc(task['branch'])}</code>" if task.get("branch") else ""])
     note = f'<p class="note">건너뛴 단계: {esc(", ".join(skipped))}. 필요해지면 그때 만들어요.</p>' if skipped else ""
     if task.get("followUps"):
-        rows = "".join(f'<tr><td>{esc(x.get("date", ""))}</td><td>{copy_marks(ctx.rich(x.get("text", "")))}</td>'
-                       f'<td>{" ".join(f"<code>{esc(p)}</code>" for p in x.get("files", []))}</td><td><code>{esc(x.get("sha", ""))}</code></td></tr>'
-                       for x in task["followUps"])
-        note += (f'<h2>후속 수정<small>작업이 끝난 뒤 이 작업의 파일을 고친 기록</small></h2><table class="tbl"><thead><tr>'
-                 f'<th>날짜</th><th>내용</th><th>파일</th><th>커밋</th></tr></thead><tbody>{rows}</tbody></table>')
+        note += f'<h2>후속 수정<small>작업이 끝난 뒤 이 작업의 파일을 고친 기록</small></h2><dl class="log">{"".join(follow_up(ctx, x) for x in task["followUps"])}</dl>'
     body = (f'<div class="head">{export_menu(ctx, d, t, shared)}<h1>{esc(task.get("title", t))}</h1><p class="meta">{meta}</p></div>{link_list(task.get("links"))}'
             f'{intent_section(ctx, task)}{unconfirmed_section(ctx, task)}{"".join(cards)}{note}')
     return shell(ctx, f"{t} {task.get('title', '')} · flow", nav_tree(ctx, d, t), body, shared=shared)
+
+
+def follow_up(ctx, x):
+    """One follow-up: date in its own column, the change, then which files and commit — each named, never a bare code cell."""
+    files = ", ".join(f"<code>{esc(p)}</code>" for p in x.get("files", []))
+    proof = meta_spans([f"파일 {files}" if files else "", f"커밋 <code>{esc(x['sha'])}</code>" if x.get("sha") else ""])
+    return f'<dt>{esc(x.get("date", ""))}</dt><dd>{copy_marks(ctx.rich(x.get("text", "")))}<small>{proof}</small></dd>'
 
 
 def needs_answer(q):
@@ -1023,8 +1063,8 @@ def intent_section(ctx, task):
         basis = f'<span class="basis">{ctx.rich(it["basis"])}</span>' if it.get("basis") else ""
         lis.append(f'<li class="{esc(st)}"><span class="k {"done" if st == "confirmed" else "pend"}">{esc(INTENT_STATE.get(st, st))}</span>'
                    f'{ctx.rich(it.get("text", ""))}{basis}{f"<ul>{was}</ul>" if was else ""}</li>')
-    return (f'<section class="intent-card"><h2>이 기능의 의도<small>무엇을 위해 만드는지 · 답을 받을 때마다 고쳐 써요</small></h2>'
-            f'<ul>{"".join(lis)}</ul></section>')
+    return (f'<h2>이 기능의 의도<small>무엇을 위해 만드는지 · 답을 받을 때마다 고쳐 써요</small></h2>'
+            f'<ul class="intent">{"".join(lis)}</ul>')
 
 
 def question_card(ctx, r, q):
@@ -1043,7 +1083,7 @@ def question_card(ctx, r, q):
     ctxl = "".join(f'<li><b>{esc(k)}</b><span>{copy_marks(ctx.rich(v))}</span></li>' for k, v in q.get("context", []))
     ctxl = f'<ul class="q-ctx">{ctxl}</ul>' if ctxl and not ctx.site.hidden("field", "context") else ""
     said = f'<div class="said">{ctx.rich(q["said"])}</div>' if q.get("said") and not ctx.site.hidden("field", "said") else ""
-    intent = f'<div class="intent"><b>왜 묻나요</b>{ctx.rich(q["intent"])}</div>' if q.get("intent") else ""
+    intent = f'<dl class="qf why"><dt>왜 묻나요</dt><dd>{ctx.rich(q["intent"])}</dd></dl>' if q.get("intent") else ""
     body = f'<div>{ctx.rich(q["body"])}</div>' if q.get("body") and not ctx.site.hidden("field", "body") else ""
     to = q.get("to") or []
     to = [to] if isinstance(to, str) else to
@@ -1064,9 +1104,10 @@ def question_card(ctx, r, q):
     follow_fld = ("" if ctx.site.hidden("field", "followUp") else
                   f'<label class="fld"><span>되묻기</span><textarea data-f="followUp" placeholder="되묻고 싶은 것">{esc(a.get("followUp", ""))}</textarea></label>')
     rs = q.get("reason") or {}
-    reason = (f'<div class="reason"><b>고른 이유 · {esc(REASON_BY.get(rs.get("by"), rs.get("by", "")))}</b>{ctx.rich(rs.get("text", ""))}</div>'
+    reason = (f'<dt>고른 이유</dt><dd>{ctx.rich(rs.get("text", ""))}<small>{esc(REASON_BY.get(rs.get("by"), rs.get("by", "")))}</small></dd>'
               if rs.get("text") else "")
-    decision = (f'<div class="decision"><b>결정</b>{ctx.rich(q["decision"])}{reason}<div class="applied">반영한 곳: {ctx.rich(q.get("appliedTo", ""))}</div></div>'
+    decision = (f'<dl class="qf decision"><dt>결정</dt><dd>{ctx.rich(q["decision"])}</dd>{reason}'
+                f'<dt>반영한 곳</dt><dd class="applied">{ctx.rich(q.get("appliedTo", ""))}</dd></dl>'
                 if q.get("decision") else "")
     form = (f'{said}{body}<div class="rec-line"><b>추천</b>{ctx.rich(q.get("recommendation", ""))}</div>'
             f'<div class="q-grid{" has-live" if live else ""}"><div><div class="opts">{radios}</div>{below}{copy_fld}'
@@ -1189,6 +1230,28 @@ def attached(ctx, key, st):
     return out
 
 
+def meta_spans(bits):
+    """Facts under a title, apart by space — a dot between them reads as one chain of keywords."""
+    return "".join(f"<span>{b}</span>" for b in bits if b)
+
+
+def stage_bits(task, keys):
+    out = []
+    for k in keys:
+        st = (task.get("stages") or {}).get(k)
+        if not isinstance(st, dict):
+            continue
+        state = stage_state(task, k)
+        if k == "grill":
+            out.append(esc(state["summary"]))
+            continue
+        out.append(esc(plain_refs(st.get("summary", ""))))
+        total, ticked = checklist_count(st)
+        if total:
+            out.append(f"체크 {ticked}/{total}")
+    return out
+
+
 def stage_page(site, d, t, page, n, shared=None):
     task = site.domains[d]["tasks"][t]
     ctx = Ctx(site, site.task_page(d, t, page), d, t)
@@ -1198,13 +1261,14 @@ def stage_page(site, d, t, page, n, shared=None):
     if page == "grill":
         body = grill_body(ctx, stages["grill"], s) + attached(ctx, "grill", stages["grill"])
     else:
-        body = conclusion(ctx, s["status"], page_conclusion(task, keys))
+        groups = [(STAGE_TITLE.get(k, k), stages[k].get("conclusion") or []) for k in keys if k in stages]
+        body = conclusion(ctx, s["status"], groups=groups)
         body += "".join(blocks(ctx, stages[k]) + attached(ctx, k, stages[k]) for k in keys if k in stages)
         if "screen" in stages and "screen" in keys:
             part = f'<h2 class="part">{esc(STAGE_TITLE["screen"])}</h2>' if any(k in stages for k in keys if k != "screen") else ""
             body += part + screen_refs(ctx, task)
     head = (f'<div class="head">{export_menu(ctx, d, t, shared)}<h1><span class="n {s["status"]}">{n}</span>{esc(title)}</h1>'
-            f'<p class="meta">{" · ".join(x for x in (feature_meta(ctx, task), esc(task.get("title", t)), esc(t), esc(plain_refs(s["summary"]))) if x)}</p></div>')
+            f'<p class="meta">{meta_spans([feature_meta(ctx, task), esc(task.get("title", t)), esc(t)] + stage_bits(task, keys))}</p></div>')
     return shell(ctx, f"{n} {title} · {task.get('title', t)}", nav_tree(ctx, d, t, page), head + body,
                  wide="screen" in keys and "screen" in stages, answers=answers_data(site, d, t), shared=shared)
 

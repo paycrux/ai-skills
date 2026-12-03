@@ -1,0 +1,193 @@
+"""Document rules a pattern can see in a task's JSON: MECE classification (nothing said twice, nothing
+split that belongs together, nothing left out) and the pattern-shaped writing rules of rules/writing.md.
+
+task_problems(task) -> [(kind, where, message)]. flow.py check turns them into problems for a live task
+and notes for a finished one (`--strict` fails on those too)."""
+
+import itertools
+import re
+
+from model import REF
+
+FILLER = ("전반적으로", "등을 개선", "안정성 향상", "가독성 향상", "코드 정리", "리팩터링 진행", "로직 수정", "기능 보완")
+EMPTY = {"", "없어요", "없음", "없습니다", "해당 없음", "-", "—", "–"}
+TILDE = re.compile(r"\d\s*~\s*\d")
+ROT = re.compile(r"(?<![\w\[])(?:문제|목표)\s*\d+(?!\d|\s*[개건번])|\bPhase\s*\d+(?!\d|\s*개)")
+DATE_LEAD = re.compile(r"^\s*\d{4}-\d{2}-\d{2}")
+BLOCK_ID = re.compile(r"^([PDVBC]\d+)(?:-[A-Za-z0-9]+)?$")
+SIMILAR = 0.6
+MIN_CHARS = 12
+
+
+def plain(html):
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", str(html or ""))).strip()
+
+
+def squash(text):
+    """Text reduced to what two sentences share when they say the same thing."""
+    text = REF.sub("", plain(text))
+    return re.sub(r"[\s·,.()'\"“”‘’:;—–\-→!?]", "", text)
+
+
+def dice(a, b):
+    x = {a[i:i + 2] for i in range(len(a) - 1)}
+    y = {b[i:i + 2] for i in range(len(b) - 1)}
+    return 2 * len(x & y) / (len(x) + len(y)) if x and y else 0.0
+
+
+def bare_identifier(cell):
+    s = str(cell or "")
+    if "<code>" not in s:
+        return False
+    rest = REF.sub("", re.sub(r"<code>.*?</code>", "", s))
+    return not re.sub(r"[\s,·/→()\-–—:+]", "", plain(rest))
+
+
+def local_blocks(text):
+    out = set()
+    for m in REF.finditer(str(text or "")):
+        b = BLOCK_ID.match(m.group(1))
+        if b:
+            out.add(b.group(1))
+    return out
+
+
+def prose_units(task):
+    """(where, text) for every sentence Claude wrote. Quotes and a person's own words are left out —
+    they are kept verbatim."""
+    for i, it in enumerate(task.get("intent") or [], 1):
+        yield f"의도 {i}", it.get("text", "")
+        yield f"의도 {i} 근거", it.get("basis", "")
+    for i, f in enumerate(task.get("followUps") or [], 1):
+        yield f"후속 수정 {i}", f.get("text", "")
+    for key, st in (task.get("stages") or {}).items():
+        if not isinstance(st, dict):
+            continue
+        yield f"{key} 요약", st.get("summary", "")
+        for i, c in enumerate(st.get("conclusion") or [], 1):
+            yield f"{key} 결론 {i}", c
+        for b in st.get("blocks") or []:
+            name = f"{key} {b.get('title') or b.get('type')}"
+            yield f"{name} 부제", b.get("sub", "")
+            if b.get("type") == "text":
+                yield name, b.get("html", "")
+            elif b.get("type") == "table":
+                for r, row in enumerate(b.get("rows") or [], 1):
+                    for c in row:
+                        yield f"{name} {r}행", c
+            elif b.get("type") == "checklist":
+                for it in b.get("items") or []:
+                    yield it.get("id", name), it.get("title", "")
+                    for row in it.get("rows") or []:
+                        if len(row) >= 2:
+                            yield f"{it.get('id', name)} {row[0]}", row[1]
+        for r in st.get("rounds") or []:
+            for q in r.get("questions") or []:
+                tag = f"{r.get('id')}-{q.get('id')}"
+                for field in ("title", "intent", "decision", "recommendation", "body"):
+                    yield f"{tag} {field}", q.get(field, "")
+                rs = q.get("reason") or {}
+                if rs.get("by") != "user":
+                    yield f"{tag} reason", rs.get("text", "")
+
+
+def statement_units(task):
+    """(where, text) for every place a fact can be stated — the candidates for saying it twice."""
+    for key, st in (task.get("stages") or {}).items():
+        if not isinstance(st, dict):
+            continue
+        for i, c in enumerate(st.get("conclusion") or [], 1):
+            yield f"{key} 결론 {i}", c
+        for b in st.get("blocks") or []:
+            name = f"{key} {b.get('title') or b.get('type')}"
+            if b.get("type") == "text":
+                yield name, b.get("html", "")
+            elif b.get("type") == "table":
+                for r, row in enumerate(b.get("rows") or [], 1):
+                    yield f"{name} {r}행", " ".join(str(c) for c in row[1:])
+            elif b.get("type") == "checklist":
+                for it in b.get("items") or []:
+                    for n, row in enumerate(r for r in it.get("rows") or [] if r and r[0] == "결정"):
+                        yield f"{it.get('id')} 결정{'' if not n else f' {n + 1}'}", row[1]
+        for r in st.get("rounds") or []:
+            for q in r.get("questions") or []:
+                if q.get("decision"):
+                    yield f"{r.get('id')}-{q.get('id')} 결정", q["decision"]
+
+
+def writing(task, out):
+    for where, text in prose_units(task):
+        p = plain(text)
+        if not p:
+            continue
+        if TILDE.search(p):
+            out.append(("tilde", where, "범위에 ~를 썼어요 — 1–2처럼 – 로 써요 (슬랙 · 깃허브에서 ~는 취소선이 돼요)"))
+        if ROT.search(REF.sub("", p)):
+            out.append(("rot-label", where, "번호로 다른 항목을 가리켜요(문제 3, Phase 6) — 순서가 바뀌면 틀려요. [[ID]]나 이름으로 써요"))
+        if any(w in p for w in FILLER):
+            out.append(("filler", where, "정보 없는 말(안정성 향상, 코드 정리 …)이 있어요 — 무엇이 어떻게 바뀌었는지로 써요"))
+    for i, f in enumerate(task.get("followUps") or [], 1):
+        if DATE_LEAD.match(plain(f.get("text"))):
+            out.append(("followup-date", f"후속 수정 {i}", "글이 날짜로 시작해요 — 날짜는 date 칸에 이미 있어요"))
+
+
+def exclusive(task, out):
+    stages = task.get("stages") or {}
+    for key, st in stages.items():
+        if not isinstance(st, dict):
+            continue
+        cols = {}
+        for b in st.get("blocks") or []:
+            name = f"{key} {b.get('title') or b.get('type')}"
+            if b.get("type") == "quote":
+                order = [q.get("source", "") for q in b.get("items") or []]
+                groups = [s for s, _ in itertools.groupby(order)]
+                for s in sorted({s for s in groups if groups.count(s) > 1}):
+                    out.append(("quote-split", name, f"출처 '{s}'가 떨어진 두 묶음으로 나와요 — 같은 출처는 한 묶음으로 모아요"))
+            if b.get("type") == "table":
+                sig = tuple(b.get("columns") or [])
+                if sig in cols:
+                    out.append(("same-columns", name, f"'{cols[sig]}'와 열이 같아요 — 같은 분류면 한 표로 합치고, 첫 열로 나눠요"))
+                else:
+                    cols[sig] = b.get("title", "")
+                for r, row in enumerate(b.get("rows") or [], 1):
+                    for c in row[1:]:
+                        if bare_identifier(c):
+                            out.append(("bare-id", f"{name} {r}행", f"식별자만 있는 칸({plain(c)}) — 어디의 무엇인지 앞에 붙여요 (예: 데몬 MCP 서버 <code>…</code>)"))
+            if b.get("type") == "text" and plain(b.get("html")) in EMPTY:
+                out.append(("empty-block", name, "내용이 없는 블록이에요 — 지워요"))
+        for i, c in enumerate(st.get("conclusion") or [], 1):
+            blocks = local_blocks(c)
+            if len(blocks) >= 3:
+                out.append(("packed", f"{key} 결론 {i}", f"결론 한 줄이 블록 {len(blocks)}개({', '.join(sorted(blocks))})를 담아요 — 한 줄에 한 사실로 나눠요"))
+    units = [(w, squash(t)) for w, t in statement_units(task)]
+    for (wa, a), (wb, b) in itertools.combinations(units, 2):
+        if min(len(a), len(b)) >= MIN_CHARS and dice(a, b) >= SIMILAR:
+            out.append(("duplicate", wb, f"'{wa}'와 같은 말이에요 — 한 곳에만 쓰고 다른 곳은 [[ID]]로 가리켜요"))
+
+
+def exhaustive(task, out):
+    st = (task.get("stages") or {}).get("tasks")
+    if not isinstance(st, dict) or st.get("status") == "wait":
+        return
+    cited = set().union(*(local_blocks(c) for c in st.get("conclusion") or [])) if st.get("conclusion") else set()
+    for b in st.get("blocks") or []:
+        if b.get("type") != "checklist":
+            continue
+        bid = b.get("id", "")
+        if st.get("conclusion") and BLOCK_ID.match(bid) and bid not in cited:
+            out.append(("uncovered", "tasks 결론", f"결론이 [[{bid}]] {b.get('title', '')}를 다루지 않아요 — 결론만 읽어도 모든 Phase가 보여야 해요"))
+        for it in b.get("items") or []:
+            if str(it.get("id", "")).endswith("-V"):
+                continue
+            files = [plain(r[1]) for r in it.get("rows") or [] if len(r) >= 2 and r[0] == "파일"]
+            if files and all(f in EMPTY for f in files):
+                out.append(("no-file", it.get("id", ""), "파일이 없는 항목이에요 — 검증(P<n>-V)과 같은 일이면 합치고, 아니면 바꿀 파일을 적어요"))
+
+
+def task_problems(task):
+    out = []
+    exclusive(task, out)
+    exhaustive(task, out)
+    writing(task, out)
+    return out

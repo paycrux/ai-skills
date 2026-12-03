@@ -136,7 +136,7 @@ def q_html(ctx, n, q, who, word):
         mock = (q.get("preview") or {}).get(q.get("recommended", "yes"))
         if mock:
             preview = f'<div class="sq-preview"><div class="ui-kind">제안대로라면</div>{mocks_html(ctx, mock if isinstance(mock, list) else [mock])}</div>'
-    intent = f'<div class="intent"><b>왜 묻나요</b>{ctx.rich(q["intent"])}</div>' if q.get("intent") else ""
+    intent = f'<dl class="qf why"><dt>왜 묻나요</dt><dd>{ctx.rich(q["intent"])}</dd></dl>' if q.get("intent") else ""
     return (f'<section class="sq"><h3>{word} {n}. {ctx.rich(q.get("title", ""))}</h3>{intent}{ctxl}{body}'
             f'<div class="rec-line"><b>제안</b>{ctx.rich(q.get("recommendation", ""))}</div>'
             f'<ol class="sq-opts">{opts}</ol>{preview}<p class="note">답과 함께, 그렇게 정하시는 이유도 한 줄 적어 주세요.</p></section>')

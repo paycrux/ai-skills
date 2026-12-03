@@ -1,0 +1,275 @@
+"""Document rules: MECE classification and the pattern-shaped writing rules, checked on a task's JSON,
+and the page markup that keeps hierarchy in the grid instead of in rules and boxes."""
+
+import copy
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+import doccheck  # noqa: E402
+
+FLOW = Path(__file__).with_name("flow.py")
+CSS = Path(__file__).parent.parent / "assets" / "page.css"
+HOME_DIR = tempfile.TemporaryDirectory()
+os.environ["FLOW_HOME"] = HOME_DIR.name
+
+
+def kinds(task):
+    return [k for k, _, _ in doccheck.task_problems(task)]
+
+
+def base():
+    """A clean finished-looking task: every rule below passes on it."""
+    return {
+        "id": "t", "title": "Task",
+        "stages": {
+            "plan": {"status": "done", "summary": "범위를 정함", "conclusion": ["목록 화면만 만들어요."], "blocks": [
+                {"type": "quote", "title": "기획서 발췌", "items": [
+                    {"text": "목록을 보여 준다.", "source": "2-1"},
+                    {"text": "빈 목록이면 안내 문구를 보여 준다.", "source": "2-1"},
+                    {"text": "상세는 다음 작업에서 한다.", "source": "2-2"}]},
+                {"type": "table", "title": "지금 구조", "columns": ["영역", "지금", "바뀌는 것"], "rows": [
+                    ["목록", "앱 훅 <code>useList</code>가 서버 목록을 읽어요", "빈 상태를 더해요"]]}]},
+            "tasks": {"status": "done", "summary": "Phase 2개", "conclusion": [
+                "데이터: 목록 응답 타입을 더했어요 [[P1]].", "화면: 빈 목록 안내를 그려요 [[P2]]."], "blocks": [
+                {"type": "checklist", "id": "P1", "title": "Phase 1 · 데이터", "items": [
+                    {"id": "P1-1", "title": "목록 응답 타입", "done": True, "rows": [["파일", "<code>lib/api/list.ts</code>"]]},
+                    {"id": "P1-V", "title": "검증: <code>yarn tsc</code> 통과", "done": True}]},
+                {"type": "checklist", "id": "P2", "title": "Phase 2 · 화면", "items": [
+                    {"id": "P2-1", "title": "빈 목록 안내", "done": True, "rows": [["파일", "<code>app/list.tsx</code>"]]},
+                    {"id": "P2-V", "title": "검증: 화면에서 빈 목록 확인", "done": True}]}]},
+        },
+    }
+
+
+class CleanTaskTest(unittest.TestCase):
+    def test_clean_task_has_no_problems(self):
+        self.assertEqual(doccheck.task_problems(base()), [])
+
+
+class MutuallyExclusiveTest(unittest.TestCase):
+    def test_same_quote_source_split_in_two_groups_fails(self):
+        t = base()
+        t["stages"]["plan"]["blocks"][0]["items"].append({"text": "정렬은 최신순이다.", "source": "2-1"})
+        self.assertIn("quote-split", kinds(t))
+
+    def test_two_tables_with_the_same_columns_fail(self):
+        t = base()
+        t["stages"]["plan"]["blocks"].append(copy.deepcopy(t["stages"]["plan"]["blocks"][1]) | {"title": "데몬 구조"})
+        self.assertIn("same-columns", kinds(t))
+
+    def test_same_sentence_in_two_places_fails(self):
+        t = base()
+        t["stages"]["done"] = {"status": "done", "summary": "PR 없음",
+                               "conclusion": ["데이터: 목록 응답 타입을 더했어요."]}
+        self.assertIn("duplicate", kinds(t))
+
+    def test_item_decision_restating_its_question_fails(self):
+        t = base()
+        t["stages"]["grill"] = {"rounds": [{"id": "R1", "questions": [
+            {"id": "Q1", "title": "빈 목록", "decision": "빈 목록이면 안내 문구와 새로고침 버튼을 같이 보여 줘요.", "appliedTo": "[[P2-1]]"}]}]}
+        t["stages"]["tasks"]["blocks"][1]["items"][0]["rows"].append(
+            ["결정", "빈 목록이면 안내 문구와 새로고침 버튼을 같이 보여 줘요 [[R1-Q1]]"])
+        self.assertIn("duplicate", kinds(t))
+
+    def test_short_or_different_sentences_pass(self):
+        t = base()
+        t["stages"]["done"] = {"status": "done", "summary": "PR 없음", "conclusion": ["PR은 만들지 않았어요."]}
+        self.assertEqual(kinds(t), [])
+
+    def test_conclusion_line_packing_three_blocks_fails(self):
+        t = base()
+        t["stages"]["tasks"]["conclusion"] = ["데이터와 화면과 마무리를 했어요 [[P1]] [[P2]] [[P3]]."]
+        self.assertIn("packed", kinds(t))
+
+
+class CollectivelyExhaustiveTest(unittest.TestCase):
+    def test_tasks_conclusion_missing_a_phase_fails(self):
+        t = base()
+        t["stages"]["tasks"]["conclusion"] = ["데이터: 목록 응답 타입을 더했어요 [[P1]]."]
+        found = doccheck.task_problems(t)
+        self.assertIn("uncovered", [k for k, _, _ in found])
+        self.assertTrue(any("P2" in m for _, _, m in found))
+
+    def test_citing_an_item_covers_its_phase(self):
+        t = base()
+        t["stages"]["tasks"]["conclusion"][1] = "화면: 빈 목록 안내를 그려요 [[P2-1]]."
+        self.assertEqual(kinds(t), [])
+
+    def test_item_without_a_file_fails(self):
+        t = base()
+        t["stages"]["tasks"]["blocks"][1]["items"].insert(1, {"id": "P2-2", "title": "타입 검사", "done": True, "rows": [["파일", "—"]]})
+        self.assertIn("no-file", kinds(t))
+
+
+class WritingTest(unittest.TestCase):
+    def test_empty_text_block_fails(self):
+        t = base()
+        t["stages"]["plan"]["blocks"].append({"type": "text", "title": "서버에 요청할 것", "html": "없어요"})
+        self.assertIn("empty-block", kinds(t))
+
+    def test_bare_identifier_cell_fails(self):
+        t = base()
+        t["stages"]["plan"]["blocks"][1]["rows"].append(["상태", "<code>schema.ts</code>", "칩을 붙여요"])
+        self.assertIn("bare-id", kinds(t))
+
+    def test_labelled_identifier_cell_passes(self):
+        t = base()
+        t["stages"]["plan"]["blocks"][1]["rows"].append(["상태", "공용 스키마 <code>schema.ts</code>", "칩을 붙여요"])
+        self.assertEqual(kinds(t), [])
+
+    def test_tilde_range_fails(self):
+        t = base()
+        t["stages"]["plan"]["conclusion"] = ["프로젝트가 1~2개면 나란히 놓아요."]
+        self.assertIn("tilde", kinds(t))
+
+    def test_numbered_cross_reference_fails(self):
+        for text in ("늘 보이는 자리가 없으면 문제 3이 그대로예요.", "패널은 Phase 6에서 붙여요."):
+            t = base()
+            t["stages"]["plan"]["conclusion"] = [text]
+            self.assertIn("rot-label", kinds(t), text)
+
+    def test_phase_word_in_a_block_title_passes(self):
+        self.assertNotIn("rot-label", kinds(base()))
+
+    def test_intent_basis_with_numbered_reference_fails(self):
+        t = base() | {"intent": [{"text": "목록을 한눈에 본다.", "state": "confirmed", "basis": "사람과 정함 · 문제 1, 2"}]}
+        self.assertIn("rot-label", kinds(t))
+
+    def test_follow_up_text_repeating_its_date_fails(self):
+        t = base() | {"followUps": [{"date": "2026-12-02", "text": "2026-12-02 이름을 바꿈", "files": ["a.ts"], "sha": "abc1234"}]}
+        self.assertIn("followup-date", kinds(t))
+
+    def test_filler_word_fails(self):
+        t = base()
+        t["stages"]["plan"]["conclusion"] = ["목록 화면의 안정성 향상."]
+        self.assertIn("filler", kinds(t))
+
+    def test_problem_names_where_it_is(self):
+        t = base()
+        t["stages"]["plan"]["conclusion"] = ["프로젝트가 1~2개면 나란히 놓아요."]
+        (_, where, _), = doccheck.task_problems(t)
+        self.assertEqual(where, "plan 결론 1")
+
+
+def flow(cwd, *args):
+    return subprocess.run([sys.executable, str(FLOW), *args], cwd=cwd, capture_output=True, text=True)
+
+
+class CheckCommandTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.docs = self.root / "docs"
+        self.docs.mkdir()
+        flow(self.root, "domain", str(self.docs), "d", "--title", "Domain")
+        self.task = self.docs / "d" / "tasks" / "t.json"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write(self, t):
+        self.task.write_text(json.dumps(t, ensure_ascii=False))
+        flow(self.root, "build", str(self.docs))
+
+    def test_live_task_with_a_problem_fails_check(self):
+        t = base()
+        t["stages"]["tasks"]["status"] = "now"
+        t["stages"]["plan"]["conclusion"] = ["프로젝트가 1~2개면 나란히 놓아요."]
+        self.write(t)
+        r = flow(self.root, "check", str(self.docs))
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("1–2", r.stdout)
+
+    def test_finished_task_prints_a_note_and_strict_fails(self):
+        t = base()
+        t["stages"]["plan"]["conclusion"] = ["프로젝트가 1~2개면 나란히 놓아요."]
+        t["stages"]["done"] = {"status": "done", "summary": "PR 없음", "conclusion": ["PR은 만들지 않았어요."],
+                               "blocks": [{"type": "checklist", "title": "PR 전", "items": [{"id": "D1", "title": "리뷰", "done": True}]}]}
+        t["pruned"] = "2026-12-02"
+        self.write(t)
+        r = flow(self.root, "check", str(self.docs))
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("문서 점검", r.stdout)
+        self.assertEqual(flow(self.root, "check", str(self.docs), "--strict").returncode, 1)
+
+
+class PageMarkupTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        root = Path(cls.tmp.name)
+        docs = root / "docs"
+        docs.mkdir()
+        flow(root, "domain", str(docs), "d", "--title", "Domain")
+        t = base() | {"followUps": [{"date": "2026-12-02", "text": "이름을 바꿈", "files": ["src/a.ts"], "sha": "abc1234"}],
+                      "intent": [{"text": "목록을 한눈에 본다.", "state": "confirmed", "basis": "사람과 정함"}]}
+        t["stages"]["screen"] = {"status": "done", "summary": "행 2개", "conclusion": ["목록 행을 정했어요."]}
+        t["stages"]["tasks"]["blocks"][0]["items"][0]["rows"] += [["결정", "첫째 결정"], ["결정", "둘째 결정"]]
+        (docs / "d" / "tasks" / "t.json").write_text(json.dumps(t, ensure_ascii=False))
+        flow(root, "build", str(docs))
+        cls.cover = (docs / "d" / "t" / "index.html").read_text()
+        cls.plan = (docs / "d" / "t" / "01-plan.html").read_text()
+        cls.tasks = (docs / "d" / "t" / "03-tasks.html").read_text()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_each_list_item_and_row_starts_its_own_line(self):
+        # writing_check.py reports by source line; a page on one line hides where a problem is.
+        for page in (self.cover, self.plan, self.tasks):
+            body = page.split("<body>", 1)[1].split('<script type="application/json"', 1)[0]
+            self.assertFalse([ln for ln in body.splitlines() if ln.count("<li") > 1 or ln.count("<tr") > 1])
+
+    def test_follow_ups_label_file_and_commit_instead_of_code_only_cells(self):
+        self.assertIn("커밋 <code>abc1234</code>", self.cover)
+        self.assertNotRegex(self.cover, r"<td><code>[^<]*</code></td>")
+
+    def test_head_meta_is_spaced_not_dot_joined(self):
+        meta = re.search(r'<p class="meta">(.*?)</p>', self.plan).group(1)
+        self.assertNotIn(" · ", re.sub(r"<[^>]+>", "|", meta))
+
+    def test_two_stage_page_groups_its_conclusion_by_stage(self):
+        section = re.search(r'<section class="conclusion".*?</section>', self.plan, re.S).group(0)
+        self.assertIn('<h3>기획</h3>', section)
+        self.assertIn('<h3>화면 · SOT 맵</h3>', section)
+
+    def test_repeated_row_label_is_written_once(self):
+        item = re.search(r'<li id="P1-1".*?</li>\n?</ul>|<li id="P1-1".*?</dl>', self.tasks, re.S).group(0)
+        self.assertEqual(item.count("<dt>결정</dt>"), 1)
+        self.assertEqual(item.count("<dd>"), 3)
+
+    def test_intent_heading_sits_in_the_label_column(self):
+        self.assertNotIn('class="intent-card"', self.cover)
+        self.assertRegex(self.cover, r'<h2>이 기능의 의도')
+
+
+class PageCssTest(unittest.TestCase):
+    """Hierarchy comes from columns and space. A rule may stay only where it draws the app's own UI."""
+    ALLOWED = {".mm", ".mock.banner", ".tt.empty", ".step.skip::before", ".fld textarea:focus"}
+
+    def test_no_rules_or_bars_mark_hierarchy(self):
+        bad = []
+        for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", CSS.read_text()):
+            sel = sel.strip().split("\n")[-1].strip()
+            if any(sel.startswith(a) for a in self.ALLOWED):
+                continue
+            if re.search(r"border(-top|-bottom|-left|-right)?\s*:(?!\s*(0|none)\b)", body) or \
+               re.search(r"inset\s+-?\d+(\.\d+)?px\s+0\s+0\s+(var|#)|inset\s+0\s+-?\d+px\s+0\s+(var|#)", body):
+                bad.append(sel)
+        self.assertEqual(bad, [])
+
+    def test_vertical_space_follows_the_baseline_unit(self):
+        root = re.search(r":root\s*\{([^}]*)\}", CSS.read_text()).group(1)
+        self.assertIn("--lh:", root)
+
+
+if __name__ == "__main__":
+    unittest.main()
