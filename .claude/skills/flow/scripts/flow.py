@@ -1002,7 +1002,7 @@ def fill_slots(docs, apply):
             for key, st in (t.get("stages") or {}).items():
                 if not schema.slotted(key, t.get("type")) or not isinstance(st, dict):
                     continue
-                keep = []
+                keep, heading = [], None
                 for b in st.get("blocks") or []:
                     if b.get("slot"):
                         keep.append(b)
@@ -1010,12 +1010,19 @@ def fill_slots(docs, apply):
                     guess, name = schema.infer(key, b, t.get("type")), b.get("title") or b.get("type")
                     if guess == "drop":
                         changed = True
+                        if b.get("type") == "text":
+                            heading = b.get("title")  # an appendix heading names the tables under it
                         lines.append(f"{rel} {key} '{name}': 빈 자리라 지워요")
                         continue
                     if guess:
-                        own = guess in ("phase", "cases") or (schema.slot_of(key, guess, t.get("type")) or {}).get("titled")
+                        slot = schema.slot_of(key, guess, t.get("type")) or {}
+                        own = guess in ("phase", "cases") or slot.get("titled")
+                        if b.get("type") == "part" and slot.get("type") == "text":
+                            b = {"type": "text", "html": b.get("sub", "")}
                         b = {"slot": guess, **{k: v for k, v in b.items()
                                                if (k != "title" or own) and k not in schema.TABLE_OPTIONS and k != "minor"}}
+                        if slot.get("group") and not b.get("name") and heading:
+                            b["name"] = heading
                         changed = True
                         lines.append(f"{rel} {key} '{name}' → slot {guess}")
                     else:

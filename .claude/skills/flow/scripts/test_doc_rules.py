@@ -118,11 +118,42 @@ class CellTest(unittest.TestCase):
         t["stages"]["plan"]["conclusion"] = ["<table><tr><td>목표</td><td>목록</td></tr></table>"]
         self.assertIn("cell-nest", kinds(t))
 
+    def test_integration_test_conclusion_table_passes(self):
+        t = base()
+        t["type"] = "통합 테스트"
+        t["stages"]["verify"] = {"status": "now", "summary": "s", "conclusion": [
+            "<table><tr><td><b>상태</b></td><td>FAIL<table><tr><td><b>iOS 미통과</b></td><td>1건</td></tr></table></td></tr></table>"]}
+        self.assertNotIn("cell-nest", kinds(t))
+
     def test_repeated_slot_shares_its_columns(self):
         t = base()
         a = t["stages"]["plan"]["blocks"][1] | {"slot": "scenarios", "title": "GA"}
         t["stages"]["plan"]["blocks"][1:] = [a, copy.deepcopy(a) | {"title": "IL"}]
         self.assertNotIn("same-columns", kinds(t))
+
+
+class IntentTest(unittest.TestCase):
+    """A plan item says why it is built — the purpose and what the questions decided — under its title."""
+
+    def live(self):
+        t = base()
+        t["stages"]["tasks"]["status"] = "now"
+        for b in t["stages"]["tasks"]["blocks"]:
+            for it in b["items"]:
+                if not it["id"].endswith("-V"):
+                    it["rows"].insert(0, ["의도", "빈 목록에서도 사용자가 다음 행동을 알게"])
+        return t
+
+    def test_live_item_with_intent_passes(self):
+        self.assertNotIn("no-intent", kinds(self.live()))
+
+    def test_live_item_without_intent_fails(self):
+        t = self.live()
+        t["stages"]["tasks"]["blocks"][0]["items"][0]["rows"].pop(0)
+        self.assertIn("no-intent", kinds(t))
+
+    def test_finished_plan_is_not_rewritten(self):
+        self.assertNotIn("no-intent", kinds(base()))
 
 
 class CollectivelyExhaustiveTest(unittest.TestCase):
@@ -259,7 +290,7 @@ class PageMarkupTest(unittest.TestCase):
         t = base() | {"followUps": [{"date": "2026-12-02", "text": "이름을 바꿈", "files": ["src/a.ts"], "sha": "abc1234"}],
                       "intent": [{"text": "목록을 한눈에 본다.", "state": "confirmed", "basis": "사람과 정함"}]}
         t["stages"]["screen"] = {"status": "done", "summary": "행 2개", "conclusion": ["목록 행을 정했어요."]}
-        t["stages"]["tasks"]["blocks"][0]["items"][0]["rows"] += [["결정", "첫째 결정"], ["결정", "둘째 결정"]]
+        t["stages"]["tasks"]["blocks"][0]["items"][0]["rows"] += [["재사용", "첫째 재사용"], ["재사용", "둘째 재사용"]]
         (docs / "d" / "tasks" / "t.json").write_text(json.dumps(t, ensure_ascii=False))
         flow(root, "build", str(docs))
         cls.cover = (docs / "d" / "t" / "index.html").read_text()
@@ -297,7 +328,7 @@ class PageMarkupTest(unittest.TestCase):
 
     def test_repeated_row_label_is_written_once(self):
         item = re.search(r'<li id="P1-1".*?</li>\n?</ul>|<li id="P1-1".*?</dl>', self.tasks, re.S).group(0)
-        self.assertEqual(item.count("<dt>결정</dt>"), 1)
+        self.assertEqual(item.count("<dt>재사용</dt>"), 1)
         self.assertEqual(item.count("<dd>"), 3)
 
     def test_intent_heading_sits_in_the_label_column(self):
@@ -333,6 +364,13 @@ class PageCssTest(unittest.TestCase):
     def test_titles_sit_above_full_width_content(self):
         for sel in (".page > *", ".page > h2", ".conclusion h2", ".conclusion .cbody", ".stage-card h2", ".stage-card .cbody"):
             self.assertIn("grid-column: 1 / 13", self.rule(sel), sel)
+
+    def test_question_page_keeps_the_label_column(self):
+        self.assertIn("grid-column: 1 / 4", self.rule(".page.grill > h2"))
+        self.assertIn("grid-column: 4 / 13", self.rule(".page.grill > *"))
+
+    def test_plan_items_sit_inside_their_phase(self):
+        self.assertIn("margin-left: var(--gutter)", self.rule(".check li > label, .check .why, .check .rows"))
 
     def test_group_title_outranks_table_title_outranks_header(self):
         part, title, head = (int(self.size(s)) for s in (".page > h2.part", ".page > h2", "th"))

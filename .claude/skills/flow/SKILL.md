@@ -232,9 +232,12 @@ cite). For a `tasks`-only task, the conclusion carries the scope in one or two s
   screen, and one piece of UI (a menu, a panel) lives in exactly one Phase. A Phase ends in something
   checkable; its last item is `P<n>-V` `검증: …` with the command or screen check — never a separate
   마무리 Phase whose item repeats the checks.
-- Each item: a title naming what gets built, then `rows` — `파일`, `SOT` (`[[S5]] [[S6]]`),
-  `재사용` / `패턴` from a real look at the codebase. Do not restate behavior the SOT map already
-  holds; cite the row.
+- Each item reads title > intent > files and reuse. The title names what gets built. The first row
+  is `의도`: why it is built, the purpose this item serves for the user or the next reader, in one
+  sentence; a grill decision it carries out follows as a `결정` row (`[[R1-Q2]] …`). The page draws both
+  right under the title. Then `파일`, `SOT` (`[[S5]] [[S6]]`), `재사용` / `패턴` from a real look at the
+  codebase, drawn small below. Do not restate behavior the SOT map already holds; cite the row.
+  `check` fails an item of an unfinished plan without `의도` (`no-intent`); `P<n>-V` items are exempt.
 - Explore only enough to fill `재사용` / `패턴` for every item, or to confirm nothing exists.
 - Status `ask`, `flow.py open <docs>/<domain>/<task>/03-tasks.html`, and stop for approval:
 

@@ -92,6 +92,16 @@ small { font-size: var(--t-s); line-height: var(--l-s); }
 .conclusion .cgroup + .cgroup { margin-top: var(--lh); }
 .conclusion .cgroup > h3 { line-height: var(--l-m); }
 .conclusion + :not(h2) { margin-top: calc(var(--lh) * 2); }
+/* a conclusion written as a label | value table (the integration test form): body size, label column bold */
+.conclusion li > table { font-size: var(--t-b); line-height: var(--l-b); }
+.conclusion li > table > tbody > tr > td { padding: 0 var(--lh) calc(var(--b) * 3) 0; }
+.conclusion li > table > tbody > tr > td:first-child { white-space: nowrap; width: 1%; }
+/* a small label | value table inside a cell, stacked: label line above its value */
+.page td table, .page td table tbody, .page td table tr, .page td table td { display: block; width: auto; min-width: 0; }
+.page td table { margin: var(--b) 0 0; }
+.page td table tr + tr { margin-top: calc(var(--b) * 2); }
+.page td table td { padding: 0; white-space: normal; font-size: 14px; line-height: var(--l-b); }
+.page td table td:first-child { font-size: var(--t-s); line-height: var(--l-s); color: var(--muted); }
 
 /* tables: rows apart by space and a shared top edge, no rules */
 table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: var(--l-b); }
@@ -119,6 +129,15 @@ tbody tr:first-child td { padding-top: var(--b); }
 .page > .stickyhead table { display: table; table-layout: fixed; overflow: visible; max-width: none; margin: 0; }
 .page > .stickyhead thead th { background: var(--bg); }
 .page > h2.part small { font-size: var(--t-b); line-height: var(--l-b); max-width: 46em; }
+.page > h3.minor { grid-column: 1 / 13; font-size: var(--t-s); line-height: var(--l-s); font-weight: 700; color: var(--muted); margin: calc(var(--lh) * 1.5) 0 var(--b); }
+.page > h3.minor small { display: block; font-weight: 400; margin-top: 2px; }
+.page > h3.minor + * { margin-top: 0; }
+.page > h2 + h3.minor { margin-top: calc(var(--b) * 2); }
+/* the question page keeps a label column: section title left (1–3), cards right (4–12) */
+.page.grill > * { grid-column: 4 / 13; }
+.page.grill > h2 { grid-column: 1 / 4; margin-top: calc(var(--lh) * 3); }
+.page.grill > h2 + * { margin-top: calc(var(--lh) * 3); }
+.page.grill .q { grid-template-columns: repeat(9, minmax(0, 1fr)); }
 .tbl a.rowid { color: inherit; text-decoration: none; }
 .tbl a.rowid:hover { text-decoration: underline; }
 .tbl .backrefs { margin-top: 6px; font-size: 12px; line-height: 1.9; white-space: normal; max-width: 9em; }
@@ -143,12 +162,16 @@ tr.ask td { background: color-mix(in srgb, var(--accent) 6%, transparent); }
 .check { list-style: none; padding: 0; margin: 0; }
 .check > li { padding: 0 0 var(--lh); align-items: baseline; }
 .check > li > label, .check > li > .k, .check > li > span, .check > li:not(:has(> label)) { grid-column: 1 / -1; }
-.check li > label { cursor: pointer; display: block; position: relative; }
+.check li > label { cursor: pointer; display: block; position: relative; font-weight: 600; }
+/* items sit inside their Phase: title > intent > files and reuse */
+.check li > label, .check .why, .check .rows { margin-left: var(--gutter); }
+.check .why { grid-column: 1 / -1; margin-top: var(--b); font-size: 15px; line-height: var(--l-b); }
+.check .why p { margin: 0; }
 .check li > label input { appearance: none; position: absolute; left: calc(-1 * var(--gutter)); top: 4px; width: 16px; height: 16px; margin: 0; border-radius: 4px; box-shadow: inset 0 0 0 1.5px var(--faint); background: var(--bg); cursor: pointer; }
 .check li > label input:checked { background: var(--fg); box-shadow: inset 0 0 0 3px var(--bg), 0 0 0 1.5px var(--fg); }
 .check li.done > label { color: var(--muted); }
 .check li > .k { justify-self: start; margin: var(--b) 0 0; }
-.check .rows { margin-top: var(--b); font-size: 14px; color: var(--muted); }
+.check .rows { margin-top: var(--b); font-size: var(--t-s); line-height: var(--l-s); color: var(--muted); }
 .check .rows > dd { color: var(--fg); }
 .check li .k + .k { margin-left: var(--b); }
 

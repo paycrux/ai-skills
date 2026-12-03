@@ -128,8 +128,11 @@ see sot-map.md), `part` (own stages only — a group title over the blocks after
   so use the section (`2-1 · 닉네임 변경`), not a per-line label, and keep items of a section together.
   Write a condition and its copy as `조건 → 인라인 메시지 “문구”`: text inside `“…”` is shown as
   user-facing copy, so wrap only the exact on-screen words in it.
-- Item `rows` labels: `파일` · `SOT` · `재사용` · `패턴` · `결정` · `blocker` · `증상` · `재현` · `원인` ·
-  `테스트` · `실패 커밋` (a `버그 수정` reproduction, SKILL.md Step 5).
+- Item `rows` labels: `의도` · `결정` · `파일` · `SOT` · `재사용` · `패턴` · `테스트` · `실패 커밋` · `증상` ·
+  `재현` · `원인` · `blocker` (`테스트` / `실패 커밋`: a `버그 수정` reproduction, SKILL.md Step 5).
+  The page reads title > intent > the rest: `의도` (why this item is built) and `결정` (what the questions
+  decided for it) are drawn as body lines under the title, the other rows small below in the order above,
+  whatever order the JSON holds them in. The done page's checklists use the same drawing.
   A `결정` row stays after the item is done. Remove `blocker` when its question is decided.
 - Text fields accept inline HTML (`<code>`, `<b>`) and references.
 

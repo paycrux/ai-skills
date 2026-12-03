@@ -44,8 +44,9 @@ A slot not marked *repeat* holds one block: add rows to it instead of opening a 
 | `done` | `requests` | table | 서버 · 기획에 요청할 것 | 받는 쪽 · 요청 · 근거 | Only when there is a request — no block means none |
 | `release` | `deploy` | checklist | 배포 | L1–L3 | |
 
-Checklist item `rows` take labels only from: `파일` · `SOT` · `재사용` · `패턴` · `결정` · `blocker` ·
-`증상` · `재현` · `원인` · `테스트` · `실패 커밋`. Several rows with one label (two `결정`) are written in a
+Checklist item `rows` take labels only from: `의도` · `결정` · `파일` · `SOT` · `재사용` · `패턴` · `테스트` ·
+`실패 커밋` · `증상` · `재현` · `원인` · `blocker`. `의도` and `결정` are drawn under the title as body lines,
+the rest small below in this order. Several rows with one label (two `결정`) are written in a
 row; the page shows the label once.
 
 Own stages (`<id>:<key>`) are free-form: their blocks keep their own titles and are not validated.
@@ -79,21 +80,24 @@ instead of the feature slots above; its other stages keep the feature slots.
 | `plan` | `basis` | table | | 근거로 읽은 것 | 근거 · 읽은 방법 · 쓴 곳 |
 | `plan` | `env` | table | | 환경 | 항목 · 값 · 근거 |
 | `plan` | `build` | table | | 빌드와 실행 | 구분 · 명령 · 설명 |
+| `verify` | `tally` | text | 결과 | 판정 집계 | Counts per verdict and platform, one line each |
 | `verify` | `verdicts` | table | 결과 | 기능별 판정 | 묶음 · 기능 · 시나리오 수 · iOS · Android |
 | `verify` | `open` | table | 결과 | 끝까지 확인하지 못한 시나리오 | ID · 화면과 진입 · iOS · Android |
 | `verify` | `legend` | table | 결과 | 판정과 문제 구분 | 표시 · 뜻 |
-| `verify` | `findings` | table | 문제 | 발견한 문제 | ID · 문제 · 재현 · 시나리오 · 구분 — every problem in one table; 구분's first line is `결함`, `확인 필요` or `환경 이슈`; the platform goes in 재현 |
+| `verify` | `findings` | table, repeat, titled | 문제 | its own `title` (`Android`, `iOS`, `두 플랫폼 공통`, `환경 이슈`) | ID · 문제 · 재현 · 시나리오 · 구분; 구분's first line is `결함`, `확인 필요` or `환경 이슈` |
 | `verify` | `criteria` | table | 시나리오 및 결과 | 출처와 판정 기준 | 묶음 · PR · Jira · 기존 flow 문서 · 시나리오를 가져온 곳 · 판정 기준과 주의 · 시나리오별 출처 · Maestro |
-| `verify` | `scenarios` | table, repeat, titled | 시나리오 및 결과 | its own `title` (the group, `GA`) | ID · 결과 iOS · 결과 Android · 화면과 진입 · 사전 조건 · 단계 · 기대 결과 · 플랫폼 iOS · 플랫폼 Android; the two 결과 cells start with `Pass`, `Partial`, `Fail`, `Blocked`, `N/T` or `N/A` |
-| `verify` | `approach` | text | 테스트 방법론 | 검증 방법 | How the run was set up and judged |
-| `verify` | `env` | table | 테스트 방법론 | 테스트 환경 | 항목 · iOS · Android |
-| `verify` | `devices` | table | 테스트 방법론 | 실기기가 필요한 시나리오 | ID · 시나리오 · 실기기가 필요한 이유 · 시뮬레이터 대체 |
-| `verify` | `check-steps` | table, repeat, named | 테스트 방법론 | `<name>` · 할 일과 명령 | 플랫폼 · 할 일 · 명령이나 위치 — one per way of checking (`GA 확인`, `푸시 확인`) |
-| `verify` | `check-values` | table, repeat, named | 테스트 방법론 | `<name>` · 볼 값 | its own `columns` — what to look for in that check |
+| `verify` | `scenarios` | table, repeat, titled | 시나리오 및 결과 | its own `title` (the group, `GA`) and `sub` (what the group covers) | ID · 결과 iOS · 결과 Android · 화면과 진입 · 사전 조건 · 단계 · 기대 결과 · 플랫폼 iOS · 플랫폼 Android; the two 결과 cells start with `Pass`, `Partial`, `Fail`, `Blocked`, `N/T` or `N/A` |
+| `verify` | `method` | text | 테스트 방법론 | drawn as the group's lead line | How the run was set up and judged |
+| `verify` | `env` | table | 테스트 방법론 | 부록 A. 테스트 환경 | 항목 · iOS · Android |
+| `verify` | `devices` | table | 테스트 방법론 | 부록 B. 실기기가 필요한 시나리오 | ID · 시나리오 · 실기기가 필요한 이유 · 시뮬레이터 대체 |
+| `verify` | `appendix` | table, repeat, titled, named | 테스트 방법론 | `name` as a heading (`부록 C. GA 확인`), then each table's `title` small (`C-1. 할 일과 명령`) | its own `columns` and `code` — one appendix per way of checking |
 
-The `verify` conclusion of an integration test is four lines, in this order: `목표: …`, `검증 환경: …`,
-`달성: …`, `링크: …` (`conclusion-shape`). Counts per verdict live in `verdicts`; the conclusion
-points at the tables instead of repeating them.
+This is the form of the v1.0.102 release QA document; keep it as it is. The `verify` conclusion of an
+integration test is one label | value table, not lines: rows `상태`, `목표`, `검증 환경`, `달성`, `링크`
+in this order, each label in `<b>` (`<tr><td><b>상태</b></td><td>…</td></tr>`). The `상태` and `달성`
+cells may hold a small label | value table of their own (미통과 counts per platform, the scenario IDs
+per verdict); the page stacks it, label line above value. This conclusion is the one place a table
+sits inside a cell (`conclusion-shape`; `cell-nest` does not apply to it).
 
 ## Conclusions
 
@@ -131,7 +135,8 @@ A cell holds plain lines, one fact per line, joined with `<br>`.
 | `duplicate` | One sentence stated in two places (conclusion, table row, `결정` row, a grill decision). Keep it where it was applied and cite it by ID elsewhere |
 | `quote-split`, `same-columns` | One classification split in two. Blocks of one repeat slot (one scenario table per group) share their columns by design and are not reported |
 | `slot-option`, `no-title`, `no-name` | A block setting what its slot fixes (`widths`, `rowIds` …); a `titled` or `named` repeat block without its group name |
-| `verdict-value`, `conclusion-shape` | A verdict cell outside its list; an integration test conclusion that is not the four labelled lines |
+| `verdict-value`, `conclusion-shape` | A verdict cell outside its list; an integration test conclusion that is not the labelled table (상태 · 목표 · 검증 환경 · 달성 · 링크) |
+| `no-intent` | An item of an unfinished plan with no `의도` row (`P<n>-V` items are exempt) |
 | `cell-nest`, `cell-label`, `cell-prose` | The cell rules above |
 | `packed`, `uncovered`, `no-file` | A conclusion line with several Phases; a Phase no conclusion line covers; an item with no file (fold it into its `P<n>-V`) |
 | `bare-id` | A table cell that is only an identifier — say where it comes from (`데몬 MCP 서버 <code>conductorMcp.ts</code>`). Columns the slot marks `code` are exempt |
@@ -142,7 +147,7 @@ A cell holds plain lines, one fact per line, joined with `<br>`.
 `flow.py migrate <docs>` lists the blocks of unfinished tasks that have no slot and the slot each one's
 title names; `--apply` writes them, drops the empty `서버 · 기획에 요청할 것` placeholder and rebuilds.
 A block whose title names no slot is listed for you to move by hand — usually into a `now` or `scope`
-row. For an integration test it also maps the earlier free titles (`부록 A. 테스트 환경` → `env`, a table
-with the scenario columns → `scenarios`), drops empty `part` dividers (one that carries text in `sub`
-is kept for you to move into `approach`) and strips the table options the slot now owns. Platform
-tables of problems (`Android`, `iOS`, `두 플랫폼 공통`, `환경 이슈`) are merged into `findings` by hand.
+row. For an integration test it also maps the earlier free titles (`부록 A. 테스트 환경` → `env`, `Android` →
+`findings`, a table with the scenario columns → `scenarios`, a small `C-1.` table → `appendix` under the
+`부록 C.` heading before it), turns the `테스트 방법론` divider's text into `method`, drops the empty dividers
+and strips the table options the slot now owns.

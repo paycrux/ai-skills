@@ -191,21 +191,33 @@ class PageTest(unittest.TestCase):
         self.assertIn("범위 정리", r.stdout)
 
 
+QA_CONCLUSION = ("<table><tbody>"
+                 "<tr><td><b>상태</b></td><td><span class=\"k v-fail\">FAIL</span> 재검증 전"
+                 "<table><tbody><tr><td><b>Android 미통과</b></td><td>1건: Fail 1</td></tr></tbody></table></td></tr>"
+                 "<tr><td><b>목표</b></td><td>v1에 들어온 PR을 릴리즈 전에 확인</td></tr>"
+                 "<tr><td><b>검증 환경</b></td><td>iOS 시뮬레이터, Android 실기기</td></tr>"
+                 "<tr><td><b>달성</b></td><td>시나리오 2개 실행</td></tr>"
+                 "<tr><td><b>링크</b></td><td>PR 본문</td></tr></tbody></table>")
+
+
 def qa():
-    """An integration test (통합 테스트) task: its plan and verify fill the type's own slots."""
+    """An integration test (통합 테스트) task in the v1.0.102 form: its plan and verify fill the type's slots."""
     row = ["GA-1", "Pass", "Fail", "주문 완료", "회원", "결제하기", "이벤트가 한 번 나감", "값: 정상", "값: 빠짐"]
     return {
         "id": "v1", "title": "v1 QA", "type": "통합 테스트",
         "stages": {
             "plan": {"status": "done", "summary": "커밋 1개", "conclusion": ["대상은 커밋 1개예요."], "blocks": [
                 {"slot": "targets", "type": "table", "rows": [["abc1234", "#1", "-", "GA 이벤트", "GA", "1"]]}]},
-            "verify": {"status": "done", "summary": "시나리오 2개", "conclusion": [
-                "목표: v1에 들어온 PR을 릴리즈 전에 확인", "검증 환경: iOS 시뮬레이터, Android 실기기",
-                "달성: 시나리오 2개 실행, Fail 1건 [[B1]]", "링크: PR 본문"], "blocks": [
-                {"slot": "scenarios", "type": "table", "title": "GA", "rows": [row]},
-                {"slot": "findings", "type": "table", "rows": [["B1", "값이 빠짐", "결제하기", "[[GA-1]]", "결함<br>Android Fail"]]},
-                {"slot": "scenarios", "type": "table", "title": "IL", "rows": [["IL-1"] + row[1:2] * 2 + row[3:]]},
-                {"slot": "verdicts", "type": "table", "rows": [["GA", "GA 이벤트", "1", "Pass 1/1", "Fail 1/1"]]}]},
+            "verify": {"status": "now", "summary": "FAIL", "conclusion": [QA_CONCLUSION], "blocks": [
+                {"slot": "scenarios", "type": "table", "title": "GA", "sub": "GA 이벤트 개선", "rows": [row]},
+                {"slot": "findings", "type": "table", "title": "Android", "rows": [["B1", "값이 빠짐", "결제하기", "[[GA-1]]", "결함<br>Android Fail"]]},
+                {"slot": "scenarios", "type": "table", "title": "IL", "sub": "입력 자리수", "rows": [["IL-1"] + row[1:2] * 2 + row[3:]]},
+                {"slot": "tally", "type": "text", "html": "iOS Pass 2"},
+                {"slot": "verdicts", "type": "table", "rows": [["GA", "GA 이벤트", "1", "Pass 1/1", "Fail 1/1"]]},
+                {"slot": "method", "type": "text", "html": "본 검증은 커밋 1개를 시나리오 2개로 나눴다."},
+                {"slot": "appendix", "type": "table", "name": "부록 C. GA 확인", "title": "C-1. 할 일과 명령",
+                 "columns": ["플랫폼", "할 일", "명령이나 위치"], "rows": [["iOS", "디버그 실행", "<code>xcrun simctl launch</code>"]]},
+                {"slot": "findings", "type": "table", "title": "iOS", "rows": [["W1", "값이 늦음", "결제하기", "[[GA-1]]", "확인 필요"]]}]},
         },
     }
 
@@ -214,7 +226,7 @@ class TypeSlotTest(unittest.TestCase):
     def test_integration_test_fills_its_own_slots(self):
         self.assertEqual(schema.validate(qa()), [])
 
-    def test_verify_conclusion_has_its_four_lines(self):
+    def test_verify_conclusion_is_the_labelled_table(self):
         t = qa()
         t["stages"]["verify"]["conclusion"] = ["Fail 1건이에요 [[B1]]."]
         self.assertIn("conclusion-shape", kinds(t))
@@ -244,20 +256,28 @@ class TypeSlotTest(unittest.TestCase):
         del t["stages"]["verify"]["blocks"][0]["title"]
         self.assertIn("no-title", kinds(t))
 
-    def test_expand_draws_each_part_once_in_slot_order(self):
+    def test_expand_draws_the_v1_0_102_order(self):
         blocks = schema.expand(qa())["stages"]["verify"]["blocks"]
         heads = [(b["type"], b.get("title")) for b in blocks]
-        self.assertEqual(heads, [("part", "결과"), ("table", "기능별 판정"), ("part", "문제"), ("table", "발견한 문제"),
-                                 ("part", "시나리오 및 결과"), ("table", "GA"), ("table", "IL")])
-        self.assertEqual(blocks[5]["minWidth"], 1700)
-        self.assertTrue(blocks[3]["rowIds"])
+        self.assertEqual(heads, [
+            ("part", "결과"), ("text", "판정 집계"), ("table", "기능별 판정"),
+            ("part", "문제"), ("table", "Android"), ("table", "iOS"),
+            ("part", "시나리오 및 결과"), ("table", "GA"), ("table", "IL"),
+            ("part", "테스트 방법론"), ("group", "부록 C. GA 확인"), ("table", "C-1. 할 일과 명령")])
+        self.assertEqual(blocks[9]["sub"], "본 검증은 커밋 1개를 시나리오 2개로 나눴다.")
+        self.assertEqual(blocks[7]["sub"], "GA 이벤트 개선")
+        self.assertEqual(blocks[7]["minWidth"], 1700)
+        self.assertTrue(blocks[4]["rowIds"])
+        self.assertTrue(blocks[11]["minor"])
 
     def test_old_titles_map_to_the_type_slots(self):
-        for title, key in (("부록 A. 테스트 환경", "env"), ("기능별 판정", "verdicts"), ("결과", "drop")):
-            kind = "part" if key == "drop" else "table"
-            self.assertEqual(schema.infer("verify", {"type": kind, "title": title}, "통합 테스트"), key)
+        for title, kind, key in (("부록 A. 테스트 환경", "table", "env"), ("기능별 판정", "table", "verdicts"),
+                                 ("결과", "part", "drop"), ("판정 집계", "text", "tally"), ("Android", "table", "findings"),
+                                 ("부록 C. GA 확인", "text", "drop")):
+            self.assertEqual(schema.infer("verify", {"type": kind, "title": title}, "통합 테스트"), key, title)
         self.assertEqual(schema.infer("verify", {"type": "table", "title": "GA", "columns": schema.QA_RESULT}, "통합 테스트"), "scenarios")
-        self.assertIsNone(schema.infer("verify", {"type": "part", "title": "방법론", "sub": "검증은 …"}, "통합 테스트"))
+        self.assertEqual(schema.infer("verify", {"type": "part", "title": "테스트 방법론", "sub": "검증은 …"}, "통합 테스트"), "method")
+        self.assertEqual(schema.infer("verify", {"type": "table", "title": "C-1. 할 일과 명령", "minor": True}, "통합 테스트"), "appendix")
 
 
 if __name__ == "__main__":

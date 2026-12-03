@@ -658,6 +658,10 @@
               "title": "표 행 첫 칸 ID를 참조 대상으로 등록",
               "rows": [
                 [
+                  "의도",
+                  "QA 문서의 시나리오와 문제를 다른 표나 결론에서 행 ID로 바로 가리키고, 가리킨 곳에서 그 행을 미리 보게"
+                ],
+                [
                   "파일",
                   "참조 모델 <code>.claude/skills/flow/scripts/model.py</code>"
                 ],
@@ -672,6 +676,10 @@
               "id": "P1-2",
               "title": "묶음 머리글 해석(결과 → iOS, Android)",
               "rows": [
+                [
+                  "의도",
+                  "결과 열과 플랫폼 열이 각각 iOS, Android를 갖는 표에서, 같은 이름의 열이 어느 묶음인지 머리글만 보고 알게"
+                ],
                 [
                   "파일",
                   "참조 모델 <code>.claude/skills/flow/scripts/model.py</code>"
@@ -688,6 +696,10 @@
               "title": "개인 설정 붙임에 skipTypes를 받고 작업에 맞는 붙임만 고름",
               "rows": [
                 [
+                  "의도",
+                  "개인 설정의 여정 그림 붙임이 통합 테스트 문서에서는 묻지도 점검하지도 않게"
+                ],
+                [
                   "파일",
                   "개인 설정 해석 <code>.claude/skills/flow/scripts/workflow.py</code>, check 진입 <code>.claude/skills/flow/scripts/flow.py</code>"
                 ],
@@ -702,6 +714,10 @@
               "id": "P1-V",
               "title": "검증: 단위 테스트 전부 통과 — python3 -m unittest test_check_files test_schema test_doc_rules",
               "rows": [
+                [
+                  "의도",
+                  "데이터 변경이 기존 문서의 링크와 점검을 깨지 않았는지 명령 종료 코드로 확인"
+                ],
                 [
                   "파일",
                   "테스트 <code>.claude/skills/flow/scripts/test_check_files.py</code>"
@@ -722,6 +738,10 @@
               "title": "칸에 열 폭, 최소 폭, 묶음 머리글, 행 ID, 묶음 제목을 두고 블록에 채움",
               "rows": [
                 [
+                  "의도",
+                  "같은 칸의 표가 문서가 달라도 같은 열 폭, 머리글, 행 ID로 그려지게 — 세션마다 표 모양이 달라지지 않게"
+                ],
+                [
                   "파일",
                   "서식 정의 <code>.claude/skills/flow/scripts/schema.py</code>"
                 ],
@@ -737,6 +757,10 @@
               "id": "P2-2",
               "title": "작업 종류에 통합 테스트를 더하고 작업 종류별 칸 목록을 고름",
               "rows": [
+                [
+                  "의도",
+                  "릴리즈 QA 문서를 기능 문서 칸에 억지로 맞추지 않고, v1.0.102 검증 모양 그대로 쓰게"
+                ],
                 [
                   "파일",
                   "서식 정의 <code>.claude/skills/flow/scripts/schema.py</code>, 작업 생성 <code>.claude/skills/flow/scripts/flow.py</code>"
@@ -754,6 +778,10 @@
               "title": "이전 QA 문서의 블록 제목으로 칸을 찾아 옮김",
               "rows": [
                 [
+                  "의도",
+                  "이미 쓴 QA 문서를 다시 쓰지 않고 명령 한 번으로 새 서식에 옮기게"
+                ],
+                [
                   "파일",
                   "서식 정의 <code>.claude/skills/flow/scripts/schema.py</code>, 문서 이전 <code>.claude/skills/flow/scripts/migrate.py</code>"
                 ],
@@ -766,9 +794,32 @@
               "by": "inferred"
             },
             {
+              "id": "P2-4",
+              "title": "통합 테스트 검증 칸을 v1.0.102 검증 모양 그대로 다시 짬",
+              "done": true,
+              "rows": [
+                [
+                  "의도",
+                  "릴리즈 QA 검증 페이지가 사람이 최종으로 정한 v1.0.102 모양에서 벗어나지 않게"
+                ],
+                [
+                  "결정",
+                  "결론은 상태 · 목표 · 검증 환경 · 달성 · 링크 행을 가진 표로 두고, 문제는 플랫폼마다 한 표, 판정 집계 글과 부록 C · D 작은 표를 살림 (사람 요청)"
+                ],
+                [
+                  "파일",
+                  "서식 정의 <code>.claude/skills/flow/scripts/schema.py</code>, 옮기기 <code>.claude/skills/flow/scripts/flow.py</code>, 렌더러 <code>.claude/skills/flow/scripts/render.py</code>, 테스트 <code>.claude/skills/flow/scripts/test_schema.py</code>"
+                ]
+              ]
+            },
+            {
               "id": "P2-V",
               "title": "검증: 서식 테스트 통과, QA 사본에 flow.py migrate를 돌려 칸 밖 블록 0개 — 서식 테스트 test_schema.py",
               "rows": [
+                [
+                  "의도",
+                  "옛 QA 문서가 새 서식에서 칸 밖 블록 없이 그려지는지 확인"
+                ],
                 [
                   "파일",
                   "테스트 <code>.claude/skills/flow/scripts/test_schema.py</code>"
@@ -789,6 +840,10 @@
               "title": "행 ID 중복과 열 폭, 묶음 머리글 값 검사",
               "rows": [
                 [
+                  "의도",
+                  "같은 행 ID가 두 번 나오거나 열 폭 값이 틀린 표를 문서를 열기 전에 잡게"
+                ],
+                [
                   "파일",
                   "check 진입 <code>.claude/skills/flow/scripts/flow.py</code>"
                 ],
@@ -804,6 +859,10 @@
               "title": "칸 안 표와 작은 라벨, 열 이름을 되풀이한 라벨, 여러 문장을 이은 칸을 잡음",
               "rows": [
                 [
+                  "의도",
+                  "칸 안에 작은 회색 라벨이나 표를 넣어 위계를 만드는 쓰기를 막아, 표만 보고 읽히게"
+                ],
+                [
                   "파일",
                   "점검 규칙 <code>.claude/skills/flow/scripts/doccheck.py</code>"
                 ]
@@ -814,6 +873,10 @@
               "id": "P3-3",
               "title": "QA 판정 값, 문제 구분 값, 플랫폼 이름(iOS, Android) 목록 검사",
               "rows": [
+                [
+                  "의도",
+                  "판정 칸에 Pass, Fail 같은 정해진 값만 들어가 배지 색이 늘 맞게"
+                ],
                 [
                   "파일",
                   "점검 규칙 <code>.claude/skills/flow/scripts/doccheck.py</code>, 서식 정의 <code>.claude/skills/flow/scripts/schema.py</code>"
@@ -831,6 +894,10 @@
               "title": "열이 같은 표 규칙에서 반복 칸을 예외로",
               "rows": [
                 [
+                  "의도",
+                  "시나리오 표나 플랫폼별 문제 표처럼 일부러 나눈 표를 \"열이 같은 표\"로 잘못 잡지 않게"
+                ],
+                [
                   "파일",
                   "점검 규칙 <code>.claude/skills/flow/scripts/doccheck.py</code>"
                 ],
@@ -846,6 +913,10 @@
               "id": "P3-V",
               "title": "검증: 문서 규칙 테스트에 사례를 더하고 통과 — 문서 규칙 테스트 test_doc_rules.py",
               "rows": [
+                [
+                  "의도",
+                  "새 점검 규칙이 맞는 문서는 통과시키고 틀린 문서만 잡는지 사례 테스트로 확인"
+                ],
                 [
                   "파일",
                   "테스트 <code>.claude/skills/flow/scripts/test_doc_rules.py</code>"
@@ -866,6 +937,10 @@
               "title": "행 앵커와 역링크, 표 제목 아래 회색 줄",
               "rows": [
                 [
+                  "의도",
+                  "행 ID를 누르면 그 행으로 가고, 그 행이 어디서 인용됐는지 행 안에서 보이게"
+                ],
+                [
                   "파일",
                   "렌더러 <code>.claude/skills/flow/scripts/render.py</code>"
                 ],
@@ -884,6 +959,10 @@
               "id": "P4-2",
               "title": "열 폭, 두 줄 묶음 머리글, 넓은 표의 스크롤 상자",
               "rows": [
+                [
+                  "의도",
+                  "열이 많은 시나리오 표가 좁은 화면에서 찌그러지지 않고 옆으로 스크롤되게"
+                ],
                 [
                   "파일",
                   "렌더러 <code>.claude/skills/flow/scripts/render.py</code>"
@@ -905,6 +984,10 @@
               "title": "묶음 제목을 칸에서 그림",
               "rows": [
                 [
+                  "의도",
+                  "결과, 문제, 시나리오 및 결과 같은 묶음 제목이 문서마다 같은 자리에 한 번만 나오게"
+                ],
+                [
                   "파일",
                   "렌더러 <code>.claude/skills/flow/scripts/render.py</code>"
                 ],
@@ -921,6 +1004,10 @@
               "title": "파일 링크와 통합 검색 색인",
               "rows": [
                 [
+                  "의도",
+                  "문서가 여러 개여도 ID, 이름, 내용으로 바로 찾고, 칸의 파일 경로를 눌러 파일을 열게"
+                ],
+                [
                   "파일",
                   "렌더러 <code>.claude/skills/flow/scripts/render.py</code>"
                 ],
@@ -936,6 +1023,10 @@
               "title": "붙임 제목 옆 내부 경로를 빼고 미확인 붙임을 읽히는 이름으로",
               "rows": [
                 [
+                  "의도",
+                  "붙임 제목 옆에 저장 위치 같은 내부 경로가 보여 읽는 사람이 헷갈리지 않게"
+                ],
+                [
                   "파일",
                   "렌더러 <code>.claude/skills/flow/scripts/render.py</code>"
                 ],
@@ -950,6 +1041,10 @@
               "id": "P4-V",
               "title": "검증: 갈래 C의 렌더러 테스트를 옮겨 와 통과 — test_check_files.py의 표 행 링크, 역링크, 열 폭, 묶음 머리글, 검색, 파일 링크 테스트",
               "rows": [
+                [
+                  "의도",
+                  "C에서 가져온 렌더러 기능이 A 서식 위에서도 그대로 동작하는지 확인"
+                ],
                 [
                   "파일",
                   "테스트 <code>.claude/skills/flow/scripts/test_check_files.py</code>"
@@ -970,6 +1065,10 @@
               "title": "제목 위와 내용 전체 폭, 묶음 제목과 표 제목과 표 머리글 세 단계",
               "rows": [
                 [
+                  "의도",
+                  "제목이 내용 위에 오고, 묶음 제목 > 표 제목 > 머리글이 글자 크기만으로 구분되게"
+                ],
+                [
                   "파일",
                   "페이지 CSS <code>.claude/skills/flow/assets/page.css</code>"
                 ],
@@ -984,6 +1083,10 @@
               "id": "P5-2",
               "title": "표 머리글 위쪽 정렬과 sticky, 마우스 올린 행 강조, 열 최소 폭",
               "rows": [
+                [
+                  "의도",
+                  "긴 표를 내려도 머리글이 화면 위에 붙어 어느 열인지 잃지 않게"
+                ],
                 [
                   "파일",
                   "페이지 CSS <code>.claude/skills/flow/assets/page.css</code>, 페이지 스크립트 <code>.claude/skills/flow/assets/page.js</code>"
@@ -1004,6 +1107,10 @@
               "title": "링크 미리보기 높이 제한, 안에서 스크롤, 0.3초 뒤 닫힘",
               "rows": [
                 [
+                  "의도",
+                  "링크 미리보기가 길어도 화면을 덮지 않고, 마우스를 옮기는 사이에 닫히지 않게"
+                ],
+                [
                   "파일",
                   "페이지 스크립트 <code>.claude/skills/flow/assets/page.js</code>"
                 ],
@@ -1018,6 +1125,10 @@
               "id": "P5-4",
               "title": "통합 검색 화면(/ 키, ⌘K, 필터)",
               "rows": [
+                [
+                  "의도",
+                  "키보드 하나로 검색을 열고 종류, 판정, 위치로 좁혀 찾게"
+                ],
                 [
                   "파일",
                   "페이지 스크립트 <code>.claude/skills/flow/assets/page.js</code>"
@@ -1034,6 +1145,10 @@
               "title": "QA 판정 배지 색을 렌더러 기본으로",
               "rows": [
                 [
+                  "의도",
+                  "개인 스타일 없이도 Fail, Partial, Blocked가 색으로 구분되게"
+                ],
+                [
                   "파일",
                   "페이지 CSS <code>.claude/skills/flow/assets/page.css</code>"
                 ]
@@ -1041,9 +1156,33 @@
               "done": true
             },
             {
+              "id": "P5-6",
+              "title": "구현 계획 항목을 Phase 안으로 들이고 제목 > 의도 > 파일 · 재사용 순서로 그림",
+              "done": true,
+              "rows": [
+                [
+                  "의도",
+                  "항목마다 왜 만드는지가 제목 바로 아래 보여, 파일 목록보다 목적을 먼저 읽게"
+                ],
+                [
+                  "결정",
+                  "의도는 목적과 질문에서 정한 결정, 위계는 제목 > 의도 > 파일 · 재사용 (사람 요청). 질문 페이지는 왼쪽 섹션 제목 배치로 되돌림"
+                ],
+                [
+                  "파일",
+                  "렌더러 <code>.claude/skills/flow/scripts/render.py</code>, 스타일 <code>.claude/skills/flow/assets/page.css</code>, 점검 <code>.claude/skills/flow/scripts/doccheck.py</code>, 테스트 <code>.claude/skills/flow/scripts/test_check_files.py</code>"
+                ]
+              ]
+            },
+            {
               "id": "P5-V",
               "title": "검증: 두 문서 사본을 병합 전후로 렌더해 1440px과 375px 스크린샷을 나란히 비교 — browse 스크린샷, sia-canvas 사본과 QA 문서 사본",
-              "rows": [],
+              "rows": [
+                [
+                  "의도",
+                  "바뀐 페이지를 병합 전과 나란히 놓고 사람이 눈으로 비교할 수 있게"
+                ]
+              ],
               "done": true
             }
           ]
@@ -1059,6 +1198,10 @@
               "title": "작성 지시에 통합 테스트 서식, 칸 안 위계 금지, 결론 형식을 적음",
               "rows": [
                 [
+                  "의도",
+                  "다음 세션이 통합 테스트 문서를 쓸 때 같은 칸과 같은 결론 형식을 따르게"
+                ],
+                [
                   "파일",
                   "스킬 본문 <code>.claude/skills/flow/SKILL.md</code>, 서식 문서 <code>.claude/skills/flow/references/schema.md</code>, 블록 문서 <code>.claude/skills/flow/references/documents.md</code>, 개인 설정 문서 <code>.claude/skills/flow/references/personal.md</code>"
                 ]
@@ -1069,6 +1212,10 @@
               "id": "P6-2",
               "title": "QA 문서 사본을 새 서식으로 옮겨 써서 두 곳에 같은 말과 식별자만 있는 칸을 정리",
               "rows": [
+                [
+                  "의도",
+                  "실제 QA 문서가 새 서식과 점검을 통과하는지 사본으로 증명"
+                ],
                 [
                   "파일",
                   "스크래치의 QA 문서 사본(원본 폴더는 읽기만)"
@@ -1085,6 +1232,10 @@
               "title": "변경 기록 0.14.0 항목에 갈래 C 기능을 더함",
               "rows": [
                 [
+                  "의도",
+                  "팀이 버전 비교로 이번 변경을 알게"
+                ],
+                [
                   "파일",
                   "변경 기록 <code>CHANGELOG.md</code>, 설치 스크립트 <code>install.sh</code>"
                 ]
@@ -1094,7 +1245,12 @@
             {
               "id": "P6-V",
               "title": "검증: 두 사본 check --strict 0건, writing checker 통과, 지난 사례 다시 돌리기 — flow.py check --strict, writing_check.py, regress.py -j 5",
-              "rows": [],
+              "rows": [
+                [
+                  "의도",
+                  "두 문서가 점검과 글쓰기 검사를 통과하고, 지난 요청을 다시 돌려도 결과가 같은지 확인"
+                ]
+              ],
               "done": false
             }
           ]

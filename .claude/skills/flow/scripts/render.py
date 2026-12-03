@@ -340,7 +340,7 @@ def lines(html):
     return BLOCK_START.sub("\n", html)
 
 
-def shell(ctx, title, nav, body, wide=False, answers=None, shared=None):
+def shell(ctx, title, nav, body, wide=False, answers=None, shared=None, kind=None):
     nav, body = lines(nav), lines(body)
     texts = {who: x["md"] for who, x in (shared or {}).items()}
     data = json.dumps({"refs": ctx.refs, "answers": answers, "share": texts}, ensure_ascii=False).replace("</", "<\\/")
@@ -350,7 +350,7 @@ def shell(ctx, title, nav, body, wide=False, answers=None, shared=None):
         f"<title>{esc(title)}</title><link rel=\"stylesheet\" href=\"{FONTS}\"><style>\n{asset('page.css')}</style>{mock_theme(ctx)}{user_style(ctx)}</head>\n<body>\n"
         '<script>try{if(localStorage.getItem("flow-nav-collapsed")==="1")document.body.classList.add("collapsed")}catch(e){}</script>\n'
         '<button class="navtoggle" id="navtoggle" title="목록 접기/펴기 ([ 키)" aria-label="목록 접기/펴기">☰</button>\n'
-        f'<aside class="nav">{nav}</aside>\n<main class="page{" wide" if wide else ""}">\n{body}\n</main>\n'
+        f'<aside class="nav">{nav}</aside>\n<main class="page{" wide" if wide else ""}{f" {kind}" if kind else ""}">\n{body}\n</main>\n'
         '<div class="savebar" id="savebar" hidden></div><div class="peek" id="peek" hidden></div><div class="toast" id="toast"></div>\n'
         f'<script type="application/json" id="flow-data">{data}</script>\n'
         f'<script src="{ctx.href(SEARCH_FILE)}"></script>\n<script>\n{asset("page.js")}</script>\n</body></html>\n'
@@ -391,7 +391,7 @@ def conclusion(ctx, status, items=None, lis=None, groups=None):
 def checklist(ctx, block):
     items = []
     for it in block.get("items", []):
-        rows = row_list(ctx, it.get("rows", []))
+        why, rows = item_rows(ctx, it.get("rows", []))
         srv = '<span class="k ans srv">사람이 체크 · 반영 전</span>' if it.get("by") == "user" else ""
         if it.get("by") == "inferred":
             srv += '<span class="k pend">추정 · 사람 확인 전</span>'
@@ -399,10 +399,23 @@ def checklist(ctx, block):
             srv += f'<span class="k out">모름 · {esc(it["unknown"])}</span>'
         items.append(f'<li id="{esc(it["id"])}" class="{"done" if it.get("done") else ""}"><label>'
                      f'<input type="checkbox" data-check="{esc(it["id"])}"{" checked" if it.get("done") else ""}> '
-                     f'<span><b>{ctx.rich(it.get("title", ""))}</b></span></label>{srv}{rows}</li>')
+                     f'<span><b>{ctx.rich(it.get("title", ""))}</b></span></label>{srv}{why}{rows}</li>')
     hid = f' id="{esc(block["id"])}"' if block.get("id") else ""
     empty = '<li class="note">아직 없어요.</li>'
     return f'<h2{hid}>{esc(block.get("title", ""))}</h2><ul class="check">{"".join(items) or empty}</ul>'
+
+
+ROW_ORDER = ("파일", "SOT", "재사용", "패턴", "테스트", "실패 커밋", "증상", "재현", "원인", "blocker")
+
+
+def item_rows(ctx, rows):
+    """An item reads title > intent > the rest: 의도 and 결정 (what the questions decided) as plain lines right
+    under the title, then the other rows in one fixed order."""
+    why = [r[1] for k in ("의도", "결정") for r in rows if len(r) >= 2 and r[0] == k]
+    rank = {k: i for i, k in enumerate(ROW_ORDER)}
+    rest = sorted((r for r in rows if len(r) >= 2 and r[0] not in ("의도", "결정")), key=lambda r: rank.get(r[0], len(rank)))
+    lines = "".join(f"<p>{ctx.rich(x)}</p>" for x in why)
+    return (f'<div class="why">{lines}</div>' if lines else ""), row_list(ctx, rest)
 
 
 def row_list(ctx, rows):
@@ -537,7 +550,10 @@ def diagram(ctx, b):
 def heading(b):
     hid = f' id="{esc(b["id"])}"' if b.get("id") else ""
     small = f'<small>{esc(b["sub"])}</small>' if b.get("sub") else ""
-    return f'<h2{hid}>{esc(b.get("title", ""))}{small}</h2>'
+    if not b.get("title") and not small:
+        return ""
+    tag, cls = ("h3", ' class="minor"') if b.get("minor") else ("h2", "")
+    return f'<{tag}{hid}{cls}>{esc(b.get("title", ""))}{small}</{tag}>'
 
 
 def verdict_badge(cell, allowed):
@@ -618,6 +634,8 @@ def blocks(ctx, stage, after=None):
             out.append(routes_block(ctx, b))
         elif t == "quote":
             out.append(f"<h2>{esc(b.get('title') or '인용')}</h2>{quotes(ctx, b.get('items', []))}")
+        elif t == "group":
+            out.append(f'<h2>{esc(b.get("title", ""))}</h2>')
         elif t == "part":
             small = f'<small>{esc(b["sub"])}</small>' if b.get("sub") else ""
             out.append(f'<h2 class="part">{esc(b.get("title", ""))}{small}</h2>')
@@ -1397,7 +1415,8 @@ def stage_page(site, d, t, page, n, shared=None):
     head = (f'<div class="head">{export_menu(ctx, d, t, shared)}<h1><span class="n {s["status"]}">{n}</span>{esc(title)}</h1>'
             f'<p class="meta">{meta_spans([feature_meta(ctx, task), esc(task.get("title", t)), esc(t)] + stage_bits(task, keys))}</p></div>')
     return shell(ctx, f"{n} {title} · {task.get('title', t)}", nav_tree(ctx, d, t, page), head + body,
-                 wide="screen" in keys and "screen" in stages, answers=answers_data(site, d, t), shared=shared)
+                 wide="screen" in keys and "screen" in stages, answers=answers_data(site, d, t), shared=shared,
+                 kind="grill" if page == "grill" else None)
 
 
 # ---------------------------------------------------------------- feature page

@@ -7,7 +7,7 @@ and notes for a finished one (`--strict` fails on those too)."""
 import itertools
 import re
 
-from model import REF
+from model import QA_TYPE, REF
 
 FILLER = ("전반적으로", "등을 개선", "안정성 향상", "가독성 향상", "코드 정리", "리팩터링 진행", "로직 수정", "기능 보완")
 EMPTY = {"", "없어요", "없음", "없습니다", "해당 없음", "-", "—", "–"}
@@ -168,7 +168,8 @@ def exclusive(task, out):
             if b.get("type") == "text" and plain(b.get("html")) in EMPTY:
                 out.append(("empty-block", name, "내용이 없는 블록이에요 — 지워요"))
         for i, c in enumerate(st.get("conclusion") or [], 1):
-            if NESTED.search(str(c or "")):
+            # An integration test's conclusion is the labelled table of its form (schema.TYPE_CONCLUSION).
+            if NESTED.search(str(c or "")) and task.get("type") != QA_TYPE:
                 out.append(("cell-nest", f"{key} 결론 {i}", "결론 줄 안에 표 · 작은 글씨 · 제목이 있어요 — \"라벨: 값\" 한 줄씩으로 써요"))
             blocks = local_blocks(c)
             if len(blocks) >= 3:
@@ -216,6 +217,9 @@ def exhaustive(task, out):
         for it in b.get("items") or []:
             if str(it.get("id", "")).endswith("-V"):
                 continue
+            labels = [r[0] for r in it.get("rows") or [] if r]
+            if st.get("status") != "done" and "의도" not in labels:
+                out.append(("no-intent", it.get("id", ""), "의도가 없어요 — 제목 아래 '의도' 행에 이 구현으로 이루려는 목적과 질문에서 정한 것을 적어요"))
             files = [plain(r[1]) for r in it.get("rows") or [] if len(r) >= 2 and r[0] == "파일"]
             if files and all(f in EMPTY for f in files):
                 out.append(("no-file", it.get("id", ""), "파일이 없는 항목이에요 — 검증(P<n>-V)과 같은 일이면 합치고, 아니면 바꿀 파일을 적어요"))

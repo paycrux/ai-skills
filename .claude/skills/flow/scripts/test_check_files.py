@@ -75,7 +75,7 @@ class Fixture:
 
 def item(i, *files, extra=()):
     return {"id": i, "title": i, "done": False,
-            "rows": [["파일", " ".join(f"<code>{f}</code>" for f in files)], *extra]}
+            "rows": [["의도", f"{i}가 이루는 목적"], ["파일", " ".join(f"<code>{f}</code>" for f in files)], *extra]}
 
 
 class PlanDriftTest(unittest.TestCase):
@@ -814,6 +814,35 @@ class TableRowLinkTest(unittest.TestCase):
         self.assertIn("행 ID IL-1가 겹쳐요", self.fx.check().stdout)
 
 
+class ItemHierarchyTest(unittest.TestCase):
+    """A plan item reads title > intent > files and reuse: the intent (and decisions) sit right under the
+    title, then the other rows in one fixed order."""
+
+    def test_intent_and_decisions_come_before_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = Fixture(tmp)
+            fx.plan("now", [{"id": "P1-1", "title": "행 ID 등록", "done": False, "rows": [
+                ["재사용", "C의 <code>row_id</code>"], ["결정", "[[R1-Q2]] 칸이 정함"], ["파일", "<code>model.py</code>"],
+                ["의도", "다른 표에서 이 행을 바로 가리키게"]]}])
+            html = (fx.docs / "d" / "t" / "03-tasks.html").read_text()
+            item = html[html.index('id="P1-1"'):]
+            order = [item.index(x) for x in ("행 ID 등록", "다른 표에서 이 행을", "칸이 정함", "<dt>파일</dt>", "<dt>재사용</dt>")]
+            self.assertEqual(order, sorted(order))
+            self.assertIn('class="why"', item)
+            self.assertNotIn("<dt>의도</dt>", item)
+
+    def test_question_page_keeps_its_label_column(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = Fixture(tmp)
+            t = json.loads(fx.task.read_text())
+            t["stages"]["grill"] = {"rounds": [{"id": "R1", "questions": [
+                {"id": "Q1", "title": "Q", "intent": "i", "recommended": "a",
+                 "options": [{"value": "a", "label": "A"}, {"value": "b", "label": "B"}]}]}]}
+            fx.task.write_text(json.dumps(t, ensure_ascii=False))
+            flow(fx.root, "build", str(fx.docs))
+            self.assertIn('<main class="page grill"', (fx.docs / "d" / "t" / "02-grill.html").read_text())
+
+
 class PartBlockTest(unittest.TestCase):
     """The group heading over several tables comes from the slot, so every document of a kind has the same
     groups; a part block written by hand in a core stage is refused."""
@@ -834,6 +863,21 @@ class PartBlockTest(unittest.TestCase):
             self.assertIn('<span class="k done">Pass</span>', html)
             self.assertIn('class="tbl-scroll"', html)
             self.assertNotIn("slot", fx.check().stdout)
+
+    def test_appendix_tables_sit_under_their_group_heading(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = Fixture(tmp)
+            t = json.loads(fx.task.read_text())
+            t["type"] = "통합 테스트"
+            t["stages"]["verify"] = {"status": "now", "summary": "s", "conclusion": ["c"], "blocks": [
+                {"slot": "method", "type": "text", "html": "본 검증은 시나리오를 나눴다."},
+                {"slot": "appendix", "type": "table", "name": "부록 C. GA 확인", "title": "C-1. 할 일과 명령",
+                 "columns": ["플랫폼", "할 일"], "rows": [["iOS", "디버그 실행"]]}]}
+            fx.task.write_text(json.dumps(t, ensure_ascii=False))
+            flow(fx.root, "build", str(fx.docs))
+            html = (fx.docs / "d" / "t" / "04-verify.html").read_text()
+            self.assertRegex(html, r'<h2 class="part">테스트 방법론<small>본 검증은 시나리오를 나눴다.</small></h2>\s*'
+                                   r'<h2>부록 C. GA 확인</h2>\s*<h3 class="minor">C-1. 할 일과 명령</h3>')
 
     def test_hand_written_part_in_a_core_stage_fails(self):
         with tempfile.TemporaryDirectory() as tmp:
