@@ -377,7 +377,7 @@ class PageCssTest(unittest.TestCase):
             self.assertIn("grid-column: 1 / 13", self.rule(sel), sel)
 
     def test_body_text_is_16px_on_every_page(self):
-        for sel in ("table", ".tbl", ".check .why", ".check .rows", ".q .rec-line, .sq .rec-line", ".q-ctx", ".page td table td", ".row > div", ".lead"):
+        for sel in (".conclusion ul", "table", ".tbl", ".check .why", ".check .rows", ".q .rec-line, .sq .rec-line", ".q-ctx", ".page td table td", ".row > div", ".lead"):
             self.assertIn("font-size: var(--t-b)", self.rule(sel), sel)
         kept = r"(?:^|\n)(?:\.(?:nav|peek|toast|banner|mm-body|tt|bn|ex-row|dom|step|mdview)|details\.gate)[^{]*\{[^}]*\}"
         self.assertNotRegex(re.sub(kept, "", CSS.read_text()), r"font-size:\s*1[45]px")

@@ -86,7 +86,7 @@ small { font-size: var(--t-s); line-height: var(--l-s); }
 .conclusion[data-status="ask"] h2::before { background: var(--st-ask); }
 .conclusion[data-status="wait"] h2::before { background: transparent; box-shadow: inset 0 0 0 1.5px var(--faint); }
 .conclusion .cbody { grid-column: 1 / 13; }
-.conclusion ul { margin: 0; padding: 0; list-style: none; font-size: var(--t-m); line-height: var(--l-m); }
+.conclusion ul { margin: 0; padding: 0; list-style: none; font-size: var(--t-b); line-height: var(--l-b); }
 .conclusion ul.cbody { display: block; }
 .conclusion li + li { margin-top: calc(var(--b) * 2); }
 .conclusion .cgroup + .cgroup { margin-top: var(--lh); }
