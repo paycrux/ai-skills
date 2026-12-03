@@ -89,6 +89,8 @@ def prose_units(task):
                 tag = f"{r.get('id')}-{q.get('id')}"
                 for field in ("title", "intent", "decision", "recommendation", "body"):
                     yield f"{tag} {field}", q.get(field, "")
+                applied = q.get("appliedTo") or []
+                yield f"{tag} 반영한 곳", " ".join(applied) if isinstance(applied, list) else applied
                 rs = q.get("reason") or {}
                 if rs.get("by") != "user":
                     yield f"{tag} reason", rs.get("text", "")

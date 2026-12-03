@@ -171,6 +171,12 @@ class WritingTest(unittest.TestCase):
         t["stages"]["plan"]["conclusion"] = ["프로젝트가 1~2개면 나란히 놓아요."]
         self.assertIn("tilde", kinds(t))
 
+    def test_tilde_in_applied_to_fails(self):
+        t = base()
+        t["stages"]["grill"] = {"rounds": [{"id": "R1", "questions": [
+            {"id": "Q1", "title": "질문", "decision": "정함", "appliedTo": ["WT-1~3 사전 조건"]}]}]}
+        self.assertIn("tilde", kinds(t))
+
     def test_numbered_cross_reference_fails(self):
         for text in ("늘 보이는 자리가 없으면 문제 3이 그대로예요.", "패널은 Phase 6에서 붙여요."):
             t = base()

@@ -68,7 +68,7 @@ TYPE_SLOTS = {
             {"key": "open", "type": "table", "part": "결과", "title": "끝까지 확인하지 못한 시나리오", "columns": ["ID", "화면과 진입", "iOS", "Android"], "unique": True},
             {"key": "legend", "type": "table", "part": "결과", "title": "판정과 문제 구분", "columns": ["표시", "뜻"], "unique": True},
             {"key": "findings", "type": "table", "part": "문제", "title": "발견한 문제", "columns": ["ID", "문제", "재현", "시나리오", "구분"],
-             "widths": [0.5, 4, 3, 0.5, 2], "rowIds": True, "verdicts": {4: FINDING}, "unique": True},
+             "widths": [0.5, 4, 3, 0.8, 2], "rowIds": True, "verdicts": {4: FINDING}, "unique": True},
             {"key": "criteria", "type": "table", "part": "시나리오 및 결과", "title": "출처와 판정 기준",
              "columns": ["묶음", "PR", "Jira", "기존 flow 문서", "시나리오를 가져온 곳", "판정 기준과 주의", "시나리오별 출처", "Maestro"], "code": [3, 7], "unique": True},
             {"key": "scenarios", "type": "table", "part": "시나리오 및 결과", "title": "", "repeat": True, "titled": True, "columns": QA_RESULT,
