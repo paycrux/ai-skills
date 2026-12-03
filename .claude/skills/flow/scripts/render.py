@@ -1259,11 +1259,12 @@ def question_card(ctx, r, q):
     follow_fld = ("" if ctx.site.hidden("field", "followUp") else
                   f'<label class="fld"><span>되묻기</span><textarea data-f="followUp" placeholder="되묻고 싶은 것">{esc(a.get("followUp", ""))}</textarea></label>')
     rs = q.get("reason") or {}
-    reason = (f'<dt>의도</dt><dd>{ctx.rich(rs.get("text", ""))}<small>{esc(REASON_BY.get(rs.get("by"), rs.get("by", "")))}</small></dd>'
+    by = REASON_BY.get(rs.get("by"), rs.get("by", ""))
+    reason = (f'<div class="reason"><b>{" · ".join(x for x in ("의도", esc(by)) if x)}</b>{ctx.rich(rs.get("text", ""))}</div>'
               if rs.get("text") else "")
     decided = "".join(f"<li>{ctx.rich(x)}</li>" for x in decision_lines(q.get("decision")))
-    decision = (f'<dl class="qf decision"><dt>결정</dt><dd><ul class="decided">{decided}</ul></dd>{reason}'
-                f'<dt>반영한 곳</dt><dd class="applied">{ctx.rich(q.get("appliedTo", ""))}</dd></dl>'
+    applied = f'<div class="applied">반영한 곳: {ctx.rich(q["appliedTo"])}</div>' if q.get("appliedTo") else ""
+    decision = (f'<div class="decision"><b>결정</b><ul class="decided">{decided}</ul>{reason}{applied}</div>'
                 if q.get("decision") else "")
     form = (f'{said}{body}<div class="rec-line"><b>추천</b>{ctx.rich(q.get("recommendation", ""))}</div>'
             f'<div class="q-grid{" has-live" if live else ""}"><div><div class="opts">{radios}</div>{below}{copy_fld}'

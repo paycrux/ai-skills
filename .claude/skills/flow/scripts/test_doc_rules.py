@@ -349,7 +349,7 @@ class PageMarkupTest(unittest.TestCase):
 
 class PageCssTest(unittest.TestCase):
     """Hierarchy comes from columns and space. A rule may stay only where it draws the app's own UI."""
-    ALLOWED = {".mm", ".mock.banner", ".tt.empty", ".step.skip::before", ".fld textarea:focus"}
+    ALLOWED = {".mm", ".mock.banner", ".tt.empty", ".step.skip::before", ".fld textarea:focus", ".q .decision"}
 
     def test_no_rules_or_bars_mark_hierarchy(self):
         bad = []
@@ -382,6 +382,26 @@ class PageCssTest(unittest.TestCase):
         kept = r"(?:^|\n)(?:\.(?:nav|peek|toast|banner|mm-body|tt|bn|ex-row|dom|step|mdview)|details\.gate)[^{]*\{[^}]*\}"
         self.assertNotRegex(re.sub(kept, "", CSS.read_text()), r"font-size:\s*1[45]px")
 
+    def test_body_lines_and_inline_code_are_16px_too(self):
+        for sel in (".note", ".page > h2 small, .page > h2.screen small", ".cols h3", ".page > h3.minor small"):
+            self.assertIn("font-size: var(--t-b)", self.rule(sel), sel)
+        for sel in ("code", "a.ref"):
+            self.assertRegex(self.rule(sel), r"\b1em var\(--mono\)", sel)
+
+    def test_nothing_in_the_page_body_is_smaller_than_16px(self):
+        chrome = (r"\.(?:nav|peek|toast|banner|savebar|mm|mm-body|tt|bn|bn-sub|bn-row|ex-\w+|dom|step|done-tasks|nav-\w+|legend|"
+                  r"search|st-dot|k|k-rec|enum|pin|mk|fig)\b|details\.gate|button|body\.collapsed|\.share|\.mdview h1")
+        small = re.compile(r"font-size:\s*(?:var\(--t-s\)|(?:[0-9]|1[0-5])(?:\.\d+)?px)|font:[^;]*\b0\.\d+em")
+        bad = []
+        for sel, body in re.findall(r"(?:^|\n)\s*([^{}@/\n][^{}]*)\{([^{}]*)\}", CSS.read_text()):
+            if small.search(body) and not re.search(chrome, sel):
+                bad.append(sel.strip())
+        self.assertEqual(bad, [])
+
+    def test_question_card_keeps_the_earlier_card_style(self):
+        self.assertIn("background: var(--tint)", self.rule(".q .q-why"))
+        self.assertIn("border-left: 2px solid var(--st-done)", self.rule(".q .decision"))
+
     def test_done_checks_fold_small(self):
         self.assertIn("font-size: 14px", self.rule("details.gate"))
 
@@ -395,7 +415,8 @@ class PageCssTest(unittest.TestCase):
     def test_group_title_outranks_table_title_outranks_header(self):
         part, title, head = (int(self.size(s)) for s in (".page > h2.part", ".page > h2", "th"))
         self.assertGreater(part, title)
-        self.assertGreater(title, head)
+        self.assertGreaterEqual(title, head)
+        self.assertIn("color: var(--muted)", self.rule("th"))
 
     def test_vertical_space_follows_the_baseline_unit(self):
         root = re.search(r":root\s*\{([^}]*)\}", CSS.read_text()).group(1)

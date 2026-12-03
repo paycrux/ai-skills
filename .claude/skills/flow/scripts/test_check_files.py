@@ -869,10 +869,10 @@ class QuestionCardTest(unittest.TestCase):
 
     def test_decisions_are_a_list_and_reason_is_intent(self):
         card = self.page(["A로 해요", "B는 안 해요"])
-        self.assertIn('<ul class="decided"><li>A로 해요</li><li>B는 안 해요</li></ul>', card)
-        self.assertIn("<dt>의도</dt>", card)
-        self.assertNotIn("<dt>고른 이유</dt>", card)
-        self.assertIn("<dt>반영한 곳</dt>", card)
+        self.assertIn('<div class="decision"><b>결정</b><ul class="decided"><li>A로 해요</li><li>B는 안 해요</li></ul>', card)
+        self.assertIn('<div class="reason"><b>의도 · 추천대로 고름 · 추천 이유</b>화면을 떠나지 않게</div>', card)
+        self.assertNotIn("고른 이유</b>", card)
+        self.assertIn('<div class="applied">반영한 곳: P1-1</div></div>', card)
 
     def test_a_decision_written_as_sentences_is_listed_per_sentence(self):
         card = self.page("A로 해요. B는 안 해요.")
