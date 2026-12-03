@@ -104,13 +104,14 @@ Then create the task with only the stages it needs; add more the moment a need a
 |---|---|---|
 | One file, one obvious decision (a copy fix, a constant) | — | Yes. Say so and do it directly |
 | A change that does not touch what a screen gets from the server — style, copy, logic, a bug | `tasks` | |
+| A release QA run over the PRs merged since the last release (`--type 통합 테스트`) | `plan,grill,verify` | |
 | A screen that draws server data is built or changes what it shows | `plan,screen,tasks` | |
 
 Whatever the row, add `plan` when a PRD (기획서) section covers the task — a failure branch, a policy,
 copy — even with no screen. Never leave `plan` out while the PRD holds rules the task follows.
 
 ```bash
-flow.py task <docs>/<domain> <JIRA-KEY or short-slug> --title "<한국어 제목>" --type "<기능 개발|기능 수정|버그 수정>" --stages tasks
+flow.py task <docs>/<domain> <JIRA-KEY or short-slug> --title "<한국어 제목>" --type "<기능 개발|기능 수정|버그 수정|통합 테스트>" --stages tasks
 flow.py add <docs>/<domain>/tasks/<id>.json grill        # later, when a question needs an answer
 ```
 

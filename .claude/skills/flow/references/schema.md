@@ -5,7 +5,7 @@ fact goes in. A slot fixes the block's type, its title on the page, its table co
 and where it sits. The page draws every slot in its fixed place on the grid, so what a reader sees is
 decided by this file, never by the wording of one session.
 
-The source of truth is `scripts/schema.py` (`SLOTS`, `ROW_LABELS`, `SCOPE_VALUES`). `flow.py check`
+The source of truth is `scripts/schema.py` (`SLOTS`, `TYPE_SLOTS`, `ROW_LABELS`, `SCOPE_VALUES`). `flow.py check`
 validates every unfinished task against it and fails (exit 1) on a block that does not fit; a finished
 task gets the same list as notes, and `flow.py check --strict` fails on those too.
 
@@ -50,6 +50,51 @@ row; the page shows the label once.
 
 Own stages (`<id>:<key>`) are free-form: their blocks keep their own titles and are not validated.
 
+### What a slot fixes besides title and columns
+
+Every document of a kind must look the same, so how a table is drawn is part of the slot, never of the
+block. A block that sets one of these itself fails (`slot-option`).
+
+| Slot key | Effect on the page |
+|---|---|
+| `part` | The group title the slot sits under (`결과`, `문제`). The page draws it once, above the first slot of the group. A hand-written `part` block in a core stage fails |
+| `widths` | Column ratio, one positive number per column, so sibling tables line up |
+| `minWidth` | Below this width (px) the table scrolls sideways; its header then follows the page as a fixed copy, because CSS sticky stops inside a scroll box |
+| `groups` | A header over several columns (`결과` over `iOS`, `Android`) |
+| `rowIds` | Each first cell (`GA-1`, `B2`) is an ID `[[GA-1]]` links to, with a hover preview and a list of the places that cite it |
+| `verdicts` | Columns whose first line is one value from a fixed list, drawn as a badge. Write the bare value (`Pass`, `결함`); `check` fails on another (`verdict-value`) |
+| `code` | Columns whose header already says the cell is a command, path or file (`명령`, `읽은 방법`): a bare `<code>` there needs no label |
+| `titled` | A repeat slot whose blocks each keep their own `title` — the group name (`GA`, `IL`) |
+| `named` | A repeat slot whose blocks each carry a `name`; the title reads `<name> · <slot title>` |
+
+## Slots by task type
+
+A task type may replace a stage's slots. Today one does: `통합 테스트` (integration test — a release
+QA run over the PRs merged since the last release). Its `plan` and `verify` take the slots below
+instead of the feature slots above; its other stages keep the feature slots.
+
+| Stage | Slot | Type | Group | Page title | Columns / data |
+|---|---|---|---|---|---|
+| `plan` | `targets` | table | | 대상 머지 | 커밋 · PR · Jira · 내용 · 시나리오 묶음 · 시나리오 수 |
+| `plan` | `basis` | table | | 근거로 읽은 것 | 근거 · 읽은 방법 · 쓴 곳 |
+| `plan` | `env` | table | | 환경 | 항목 · 값 · 근거 |
+| `plan` | `build` | table | | 빌드와 실행 | 구분 · 명령 · 설명 |
+| `verify` | `verdicts` | table | 결과 | 기능별 판정 | 묶음 · 기능 · 시나리오 수 · iOS · Android |
+| `verify` | `open` | table | 결과 | 끝까지 확인하지 못한 시나리오 | ID · 화면과 진입 · iOS · Android |
+| `verify` | `legend` | table | 결과 | 판정과 문제 구분 | 표시 · 뜻 |
+| `verify` | `findings` | table | 문제 | 발견한 문제 | ID · 문제 · 재현 · 시나리오 · 구분 — every problem in one table; 구분's first line is `결함`, `확인 필요` or `환경 이슈`; the platform goes in 재현 |
+| `verify` | `criteria` | table | 시나리오 및 결과 | 출처와 판정 기준 | 묶음 · PR · Jira · 기존 flow 문서 · 시나리오를 가져온 곳 · 판정 기준과 주의 · 시나리오별 출처 · Maestro |
+| `verify` | `scenarios` | table, repeat, titled | 시나리오 및 결과 | its own `title` (the group, `GA`) | ID · 결과 iOS · 결과 Android · 화면과 진입 · 사전 조건 · 단계 · 기대 결과 · 플랫폼 iOS · 플랫폼 Android; the two 결과 cells start with `Pass`, `Partial`, `Fail`, `Blocked`, `N/T` or `N/A` |
+| `verify` | `approach` | text | 테스트 방법론 | 검증 방법 | How the run was set up and judged |
+| `verify` | `env` | table | 테스트 방법론 | 테스트 환경 | 항목 · iOS · Android |
+| `verify` | `devices` | table | 테스트 방법론 | 실기기가 필요한 시나리오 | ID · 시나리오 · 실기기가 필요한 이유 · 시뮬레이터 대체 |
+| `verify` | `check-steps` | table, repeat, named | 테스트 방법론 | `<name>` · 할 일과 명령 | 플랫폼 · 할 일 · 명령이나 위치 — one per way of checking (`GA 확인`, `푸시 확인`) |
+| `verify` | `check-values` | table, repeat, named | 테스트 방법론 | `<name>` · 볼 값 | its own `columns` — what to look for in that check |
+
+The `verify` conclusion of an integration test is four lines, in this order: `목표: …`, `검증 환경: …`,
+`달성: …`, `링크: …` (`conclusion-shape`). Counts per verdict live in `verdicts`; the conclusion
+points at the tables instead of repeating them.
+
 ## Conclusions
 
 - 2–5 lines per stage, one fact each (`check` fails above 5). A line that cites three or more Phases
@@ -58,6 +103,19 @@ Own stages (`<id>:<key>`) are free-form: their blocks keep their own titles and 
   SOT rows and every line cites one (`[[S5]]`); the `plan` conclusion speaks of scope and never cites an
   SOT row.
 - The `tasks` conclusion covers every Phase — cite each `[[P<n>]]` (or one of its items) at least once.
+- A conclusion line is plain text with references. A table, `<small>` or heading inside it fails
+  (`cell-nest`); write `라벨: 값` lines instead.
+
+## Cells
+
+A cell holds plain lines, one fact per line, joined with `<br>`.
+
+- No hierarchy inside a cell: no table, no `<small>` grey label, no heading (`cell-nest`). When a cell
+  needs a label, write `라벨: 값` as plain text.
+- Never repeat the column's own name as a label inside its cell (`cell-label`): under `기대 결과`,
+  write the result, not `기대 결과: …`.
+- No prose: three or more sentences on one line fail (`cell-prose`). Split them into lines, or move
+  the explanation into the slot that holds it.
 
 ## What `check` reports
 
@@ -71,9 +129,12 @@ Own stages (`<id>:<key>`) are free-form: their blocks keep their own titles and 
 | `row-label` | A checklist row label outside the list above |
 | `screen-ref`, `plan-ref`, `conclusion-count` | The conclusion rules above |
 | `duplicate` | One sentence stated in two places (conclusion, table row, `결정` row, a grill decision). Keep it where it was applied and cite it by ID elsewhere |
-| `quote-split`, `same-columns` | One classification split in two |
+| `quote-split`, `same-columns` | One classification split in two. Blocks of one repeat slot (one scenario table per group) share their columns by design and are not reported |
+| `slot-option`, `no-title`, `no-name` | A block setting what its slot fixes (`widths`, `rowIds` …); a `titled` or `named` repeat block without its group name |
+| `verdict-value`, `conclusion-shape` | A verdict cell outside its list; an integration test conclusion that is not the four labelled lines |
+| `cell-nest`, `cell-label`, `cell-prose` | The cell rules above |
 | `packed`, `uncovered`, `no-file` | A conclusion line with several Phases; a Phase no conclusion line covers; an item with no file (fold it into its `P<n>-V`) |
-| `bare-id` | A table cell that is only an identifier — say where it comes from (`데몬 MCP 서버 <code>conductorMcp.ts</code>`) |
+| `bare-id` | A table cell that is only an identifier — say where it comes from (`데몬 MCP 서버 <code>conductorMcp.ts</code>`). Columns the slot marks `code` are exempt |
 | `empty-block`, `tilde`, `rot-label`, `filler`, `followup-date` | Writing rules: no placeholder blocks, ranges with `–`, no `문제 3` / `Phase 6` pointers, no filler words, no date repeated in a follow-up line |
 
 ## Upgrading earlier documents
@@ -81,4 +142,7 @@ Own stages (`<id>:<key>`) are free-form: their blocks keep their own titles and 
 `flow.py migrate <docs>` lists the blocks of unfinished tasks that have no slot and the slot each one's
 title names; `--apply` writes them, drops the empty `서버 · 기획에 요청할 것` placeholder and rebuilds.
 A block whose title names no slot is listed for you to move by hand — usually into a `now` or `scope`
-row.
+row. For an integration test it also maps the earlier free titles (`부록 A. 테스트 환경` → `env`, a table
+with the scenario columns → `scenarios`), drops empty `part` dividers (one that carries text in `sub`
+is kept for you to move into `approach`) and strips the table options the slot now owns. Platform
+tables of problems (`Android`, `iOS`, `두 플랫폼 공통`, `환경 이슈`) are merged into `findings` by hand.
