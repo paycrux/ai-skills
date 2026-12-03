@@ -226,7 +226,13 @@ class PageMarkupTest(unittest.TestCase):
         # writing_check.py reports by source line; a page on one line hides where a problem is.
         for page in (self.cover, self.plan, self.tasks):
             body = page.split("<body>", 1)[1].split('<script type="application/json"', 1)[0]
-            self.assertFalse([ln for ln in body.splitlines() if ln.count("<li") > 1 or ln.count("<tr") > 1])
+            self.assertFalse([ln for ln in body.splitlines() if ln.count("<li") > 1 or ln.count("<tr") > 1 or ln.count('class="tn') > 1])
+
+    def test_stage_nav_stacks_summaries_instead_of_dot_joining_them(self):
+        steps = re.findall(r'<a class="step[^>]*>.*?</a>', self.plan)
+        self.assertTrue(steps)
+        self.assertFalse([x for x in steps if " · " in re.sub(r"<b>.*?</b>|title=\"[^\"]*\"", "", x)])
+        self.assertFalse([ln for ln in self.plan.splitlines() if ln.count('class="step') > 1])
 
     def test_follow_ups_label_file_and_commit_instead_of_code_only_cells(self):
         self.assertIn("커밋 <code>abc1234</code>", self.cover)

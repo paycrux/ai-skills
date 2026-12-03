@@ -59,19 +59,20 @@ page · reading for tokens · legacy documents · earlier versions
   "followUps": [{"date": "2026-11-03", "text": "…", "files": ["app/gift/payment.tsx"], "sha": "abc1234"}],
   "stages": {
     "plan":   {"status": "done", "summary": "…", "conclusion": ["…"], "blocks": [
-                {"type": "quote", "title": "기획서 발췌", "items": [{"text": "…", "source": "2.3"}]},
-                {"type": "text", "title": "디자인", "html": "Figma <code>2507:17556</code> …"}]},
+                {"slot": "sources", "type": "quote", "items": [{"text": "…", "source": "2.3"}]},
+                {"slot": "scope", "type": "table", "rows": [["받은 선물 목록", "함", "기획서 2.3"]]},
+                {"slot": "design", "type": "text", "html": "Figma <code>2507:17556</code> …"}]},
     "screen": {"status": "done", "summary": "…", "conclusion": ["[[S4]] · [[S8]]을 정했어요 …"]},
     "grill":  {"rounds": [ … see questions.md … ]},
     "tasks":  {"status": "now", "summary": "Phase 3 진행 중", "conclusion": ["…"], "blocks": [
-                {"type": "checklist", "id": "P1", "title": "Phase 1 · 데이터", "items": [
+                {"slot": "phase", "type": "checklist", "id": "P1", "title": "Phase 1 · 데이터", "items": [
                   {"id": "P1-1", "title": "목록 응답 타입", "done": true,
                    "rows": [["파일", "<code>lib/api/gift.ts</code>"], ["SOT", "[[S2]] [[S3]]"]]},
                   {"id": "P1-V", "title": "검증: <code>yarn tsc</code> 통과", "done": false}]}]},
     "verify": {"status": "wait", "summary": "검증 전", "conclusion": ["…"], "blocks": [
-                {"type": "checklist", "title": "화면 밖 상태 확인", "items": [{"id": "V1", "title": "[[X1]] …", "done": false}]},
-                {"type": "checklist", "title": "버그", "items": []}]},
-    "done":   { … checklist D1–D4 (D3 review and critical fixes, D4 tests again after them, D5 the PR through /git-pr or recorded as none) and a text block for server / PRD requests … }
+                {"slot": "states", "type": "checklist", "items": [{"id": "V1", "title": "[[X1]] …", "done": false}]},
+                {"slot": "bugs", "type": "checklist", "items": []}]},
+    "done":   { … slot pr: D1–D5 (D3 review and critical fixes, D4 tests again after them, D5 the PR through /git-pr or recorded as none); slot requests only when there is a request … }
   }
 }
 ```
@@ -97,13 +98,20 @@ page · reading for tokens · legacy documents · earlier versions
   At most one `now`. `grill` has no status; it is derived from its rounds.
 - `summary`: one line for the nav; the page appends the checklist count itself. `[[X7]]` in it shows
   as the plain ID, not a link — put links in `conclusion`.
-- `conclusion`: 2–5 items, one fact each, written as a full sentence and read as a list. Lead with
+- `conclusion`: 2–5 items (`check` fails above 5), one fact each, written as a full sentence and read as a list.
+  On page 01 the `screen` conclusion cites SOT rows only and the `plan` conclusion never does, so the
+  two never say the same thing; the `tasks` conclusion cites every Phase. Lead with
   what the item is about, then the outcome, then the ID where it lives (`[[S5]]`, `[[P2]]`). Never pack
   several facts into one item, and never copy grill decisions here — they live in the case rows, SOT
   rows and plan items they changed. A reader who reads only this must know what was decided and what
   is next. This is the only part a later stage reads.
 - `grill` has no `conclusion`: the page lists each question still waiting, one per line, on the
   question page and the task cover alike, and shows nothing once every round is closed.
+- **The format comes first.** Every block of a core stage fills one slot from `references/schema.md`
+  (`"slot": "now"`); the slot fixes its title, columns, row labels and place on the page, and a slot
+  that is not *repeat* holds one block. Collect each fact into its slot row first, classify inside the
+  slot (one axis, no row twice, nothing left out), and write the sentences last. `check` fails on a
+  block outside the form. Own stages stay free-form.
 - Block types: `text` (`html`, `"style": "bridge"` for a tinted connecting note), `quote` (`items`),
   `table` (`columns`, `rows`), `checklist` (`id`, `title`, `items`), `cases` (`id`, `columns`,
   `rows` with drawn UI — see `questions.md` § Draw the cases first), `diagram` (`src` — an Archify

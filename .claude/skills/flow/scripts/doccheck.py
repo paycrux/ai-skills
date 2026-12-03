@@ -97,22 +97,22 @@ def statement_units(task):
         if not isinstance(st, dict):
             continue
         for i, c in enumerate(st.get("conclusion") or [], 1):
-            yield f"{key} 결론 {i}", c
+            yield f"{key} 결론 {i}", c, None
         for b in st.get("blocks") or []:
             name = f"{key} {b.get('title') or b.get('type')}"
             if b.get("type") == "text":
-                yield name, b.get("html", "")
+                yield name, b.get("html", ""), None
             elif b.get("type") == "table":
                 for r, row in enumerate(b.get("rows") or [], 1):
-                    yield f"{name} {r}행", " ".join(str(c) for c in row[1:])
+                    yield f"{name} {r}행", " ".join(str(c) for c in row[1:]), f"{key}/{id(b)}"
             elif b.get("type") == "checklist":
                 for it in b.get("items") or []:
                     for n, row in enumerate(r for r in it.get("rows") or [] if r and r[0] == "결정"):
-                        yield f"{it.get('id')} 결정{'' if not n else f' {n + 1}'}", row[1]
+                        yield f"{it.get('id')} 결정{'' if not n else f' {n + 1}'}", row[1], None
         for r in st.get("rounds") or []:
             for q in r.get("questions") or []:
                 if q.get("decision"):
-                    yield f"{r.get('id')}-{q.get('id')} 결정", q["decision"]
+                    yield f"{r.get('id')}-{q.get('id')} 결정", q["decision"], None
 
 
 def writing(task, out):
@@ -146,7 +146,9 @@ def exclusive(task, out):
                     out.append(("quote-split", name, f"출처 '{s}'가 떨어진 두 묶음으로 나와요 — 같은 출처는 한 묶음으로 모아요"))
             if b.get("type") == "table":
                 sig = tuple(b.get("columns") or [])
-                if sig in cols:
+                if b.get("name"):
+                    pass
+                elif sig in cols:
                     out.append(("same-columns", name, f"'{cols[sig]}'와 열이 같아요 — 같은 분류면 한 표로 합치고, 첫 열로 나눠요"))
                 else:
                     cols[sig] = b.get("title", "")
@@ -160,8 +162,11 @@ def exclusive(task, out):
             blocks = local_blocks(c)
             if len(blocks) >= 3:
                 out.append(("packed", f"{key} 결론 {i}", f"결론 한 줄이 블록 {len(blocks)}개({', '.join(sorted(blocks))})를 담아요 — 한 줄에 한 사실로 나눠요"))
-    units = [(w, squash(t)) for w, t in statement_units(task)]
-    for (wa, a), (wb, b) in itertools.combinations(units, 2):
+    # Rows of one table share their shape by design; only statements in different places are compared.
+    units = [(w, squash(t), g) for w, t, g in statement_units(task)]
+    for (wa, a, ga), (wb, b, gb) in itertools.combinations(units, 2):
+        if ga and ga == gb:
+            continue
         if min(len(a), len(b)) >= MIN_CHARS and dice(a, b) >= SIMILAR:
             out.append(("duplicate", wb, f"'{wa}'와 같은 말이에요 — 한 곳에만 쓰고 다른 곳은 [[ID]]로 가리켜요"))
 

@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 
 import feature as feat
+import schema
 import workflow
 from model import (CORE_PAGES, DEFAULT_OPTIONS, checklist_count, ITEM_ID, KIND, PAGES, REASON_BY, REF, STAGE_TITLE, STATE_LABEL, UNSURE, domains_of,
                    frame_boxes, git, grill_state, page_file, page_state, parse_ref, place, plain, read_json, stage_state,
@@ -107,7 +108,7 @@ class Site:
             screens = read_json(d / "screens.json", {"screens": []})
             tasks, mtimes = {}, {}
             for f in task_files(d):
-                t = read_json(f)
+                t = schema.expand(read_json(f))
                 tasks[t["id"]] = t
                 mtimes[t["id"]] = f.stat().st_mtime
             self.domains[d.name] = {"dir": d, "info": info, "screens": screens, "tasks": tasks, "mtimes": mtimes,
@@ -294,7 +295,7 @@ def user_style(ctx):
     return out
 
 
-BLOCK_START = re.compile(r"(?<!\n)(?=<(?:li|tr|h[1-4]|p|section|details|dl|dt|table|aside|main)[\s>])")
+BLOCK_START = re.compile(r"(?<!\n)(?=<(?:li|tr|h[1-4]|p|section|details|dl|dt|table|aside|main)[\s>]|<(?:a|span) class=\"(?:tn|step)[\s\"])")
 
 
 def lines(html):
@@ -627,9 +628,9 @@ def nav_steps(ctx, d, t, current):
             steps.append(f'<span class="step skip" data-n="{n}"><b>{esc(title)}</b><span>건너뜀</span></span>')
             continue
         on = " on" if current == k else ""
-        summary = esc(plain_refs(s["summary"]))
-        steps.append(f'<a class="step {s["status"]}{on}" data-n="{n}" href="{ctx.href(ctx.site.task_page(d, t, k))}" title="{summary}">'
-                     f'<b>{esc(title)}</b><span>{summary}</span></a>')
+        bits = stage_bits(task, keys) or [esc(plain_refs(s["summary"]))]
+        steps.append(f'<a class="step {s["status"]}{on}" data-n="{n}" href="{ctx.href(ctx.site.task_page(d, t, k))}" title="{", ".join(bits)}">'
+                     f'<b>{esc(title)}</b><span>{"<br>".join(bits)}</span></a>')
     return f'<nav class="steps">{"".join(steps)}</nav>'
 
 

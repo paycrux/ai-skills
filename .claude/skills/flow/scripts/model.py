@@ -150,7 +150,7 @@ def task_files(domain_dir):
 def stage_skeleton(key):
     if key == "plan":
         return {"status": "now", "summary": "작성 중", "conclusion": [],
-                "blocks": [{"type": "quote", "title": "기획서 발췌", "items": []}, {"type": "text", "title": "디자인", "html": ""}]}
+                "blocks": [{"slot": "sources", "type": "quote", "items": []}]}
     if key == "screen":
         return {"status": "wait", "summary": "시작 전", "conclusion": []}
     if key == "grill":
@@ -159,11 +159,11 @@ def stage_skeleton(key):
         return {"status": "wait", "summary": "계획 작성 전", "conclusion": [], "blocks": []}
     if key == "verify":
         return {"status": "wait", "summary": "검증 전", "conclusion": [],
-                "blocks": [{"type": "checklist", "title": "화면 밖 상태 확인", "items": []},
-                           {"type": "checklist", "title": "버그", "items": []}]}
+                "blocks": [{"slot": "states", "type": "checklist", "title": "화면 밖 상태 확인", "items": []},
+                           {"slot": "bugs", "type": "checklist", "title": "버그", "items": []}]}
     if key == "release":
         return {"status": "wait", "summary": "배포 전", "conclusion": [],
-                "blocks": [{"type": "checklist", "title": "배포", "items": [
+                "blocks": [{"slot": "deploy", "type": "checklist", "title": "배포", "items": [
                     {"id": "L1", "title": "배포 환경(dev · stg)에 반영됨", "done": False},
                     {"id": "L2", "title": "배포된 화면에서 주요 상태를 확인함", "done": False},
                     {"id": "L3", "title": "Jira 이슈를 완료 상태로 옮김 — 사람이 옮길 것이면 결론에 기록", "done": False}]}]}
@@ -173,13 +173,12 @@ def stage_skeleton(key):
     if key != "done":
         return {"status": "wait", "summary": "시작 전", "conclusion": [], "blocks": []}
     return {"status": "wait", "summary": "리뷰 전", "conclusion": [],
-            "blocks": [{"type": "checklist", "title": "PR 전", "items": [
+            "blocks": [{"slot": "pr", "type": "checklist", "title": "PR 전", "items": [
                 {"id": "D1", "title": "SOT 맵 근거를 실제 코드 파일:줄로 바꿈", "done": False},
                 {"id": "D2", "title": "남은 Computed · 계산 행을 서버 · 기획 요청으로 정리", "done": False},
                 {"id": "D3", "title": "<code>/code-review</code> — 크리티컬한 지적을 고침", "done": False},
                 {"id": "D4", "title": "고친 뒤 typecheck · lint · test 다시 통과 (04 검증이 있으면 그것도 완료)", "done": False},
-                {"id": "D5", "title": "PR — <code>/git-pr</code>로 만들거나, 안 만들면 결론에 기록", "done": False}]},
-                {"type": "text", "title": "서버 · 기획에 요청할 것", "html": "없어요"}]}
+                {"id": "D5", "title": "PR — <code>/git-pr</code>로 만들거나, 안 만들면 결론에 기록", "done": False}]}]}
 
 
 # ---------------------------------------------------------------- stage state

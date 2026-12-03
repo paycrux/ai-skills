@@ -55,7 +55,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import browser  # noqa: E402
+import copy  # noqa: E402
 import doccheck  # noqa: E402
+import schema  # noqa: E402
 import feature as feat  # noqa: E402
 import migrate  # noqa: E402
 import render  # noqa: E402
@@ -536,7 +538,7 @@ def check_task(f, domain, index, problems):
                 problems.append(f"{rel}: 질문이 있는데 작업 의도(intent)가 없어요 — 기획서에서 가설로 시작해요")
             continue
         for b in st.get("blocks", []):
-            if b.get("type") == "table":
+            if b.get("type") == "table" and not schema.slot_of(k, b.get("slot")):
                 n = len(b.get("columns", []))
                 bad = [i + 1 for i, r in enumerate(b.get("rows", [])) if len(r) != n]
                 if bad:
@@ -606,7 +608,8 @@ def doc_rules(doms):
         for f in task_files(d):
             t = read_json(f)
             out = done if t.get("pruned") or finished(t) else live
-            out += [f"{d.name}/tasks/{f.name} {where}: {msg}" for _, where, msg in doccheck.task_problems(t)]
+            found = schema.validate(t) + doccheck.task_problems(schema.expand(copy.deepcopy(t)))
+            out += [f"{d.name}/tasks/{f.name} {where}: {msg}" for _, where, msg in found]
     return live, done
 
 
@@ -960,6 +963,44 @@ def locate_docs(path):
 
 # ---------------------------------------------------------------- migrate
 
+def fill_slots(docs, apply):
+    """Blocks written before the slots existed get the slot their title names; an empty placeholder goes.
+    Finished tasks are left as they are. Returns what it did, or would do without --apply."""
+    lines = []
+    for d in domains_of(docs):
+        for f in task_files(d):
+            t = read_json(f)
+            if t.get("pruned") or finished(t):
+                continue
+            rel, changed = f"{d.name}/tasks/{f.name}", False
+            for key, st in (t.get("stages") or {}).items():
+                if key not in schema.SLOTS or not isinstance(st, dict):
+                    continue
+                keep = []
+                for b in st.get("blocks") or []:
+                    if b.get("slot"):
+                        keep.append(b)
+                        continue
+                    guess, name = schema.infer(key, b), b.get("title") or b.get("type")
+                    if guess == "drop":
+                        changed = True
+                        lines.append(f"{rel} {key} '{name}': 빈 자리라 지워요")
+                        continue
+                    if guess:
+                        b = {"slot": guess, **{k: v for k, v in b.items() if k != "title" or guess in ("phase", "cases")}}
+                        changed = True
+                        lines.append(f"{rel} {key} '{name}' → slot {guess}")
+                    else:
+                        lines.append(f"{rel} {key} '{name}': 맞는 slot을 못 찾았어요 — references/schema.md를 보고 옮겨 써요")
+                    keep.append(b)
+                st["blocks"] = keep
+            if changed and apply:
+                write_json(f, t)
+    if lines and not apply:
+        lines.append(f"slot 채우기는 아직 하지 않았어요 — flow.py migrate {docs} --apply")
+    return lines
+
+
 def cmd_migrate(args):
     docs = Path(args.docs)
     if args.v1:
@@ -982,9 +1023,14 @@ def cmd_migrate(args):
             print(f"  {t}")
         if len(tracked) > 8:
             print(f"  … 외 {len(tracked) - 8}개")
+    slot_lines = fill_slots(docs, args.apply)
+    for line in slot_lines:
+        print(line)
     if not server and not v1:
-        if not tracked:
+        if not tracked and not slot_lines:
             print("옮길 이전 버전 문서가 없어요")
+        if args.apply and slot_lines:
+            render.build(docs)
         return
     if server and not args.apply:
         print("이전 로컬 서버 방식의 파일이에요. 아직 지우지 않았어요:")

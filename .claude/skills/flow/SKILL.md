@@ -29,6 +29,7 @@ confirming completion. Everywhere else, keep going.
 
 Read before starting:
 
+- `<skill>/references/schema.md` — the document format: which slot each fact goes in, fixed before collecting anything
 - `<skill>/references/documents.md` — layout, JSON shapes, references, the pages, answers, earlier versions
 - `<skill>/references/sot-map.md` — the `screen` stage, when the task has a screen
 - `<skill>/references/questions.md` — the `grill` stage, every time a round opens or answers arrive
@@ -157,8 +158,10 @@ gave (Figma `계정 설정` ↔ PRD `2-1. 계정 설정`). Then compare the two 
 | A Figma frame whose rules live in another PRD section (로그아웃 under `2-2. 설정`) | Read that section too; ask in 02 whether it belongs to this task |
 | A PRD heading with no body (`SNS연동 관리 — 참고`) | A question in 02: which source is the spec — Figma annotation, another page, or nobody yet |
 
-**Write the stage** (`stages.plan`): a `quote` block with only the sentences this task depends on,
-verbatim, with their section number; user-facing copy (snackbar, modal, inline error) quoted exactly
+**Write the stage** (`stages.plan`) into its slots (`references/schema.md`): `sources` with only the
+sentences this task depends on, verbatim, with their section number; `scope` with one row per feature
+(함 / 안 함 / 질문 — out-of-scope work is a row, not a text block); `now` with one row per code area
+when the task changes existing code; user-facing copy (snackbar, modal, inline error) quoted exactly
 — the screen part and 03 cite it from here. Conclusion: what gets built, what does not, which scope questions are
 open. Status `done` when none are open, `ask` otherwise. One Figma section bundling several
 independent features for several Jira stories belongs in a feature document
@@ -177,8 +180,8 @@ follow its own instructions, with these fixed choices:
 - Files go in the domain: candidate `<docs>/<domain>/diagrams/<task>-<slug>.json`, output
   `<docs>/<domain>/diagrams/<task>-<slug>.html`; pass `--out-dir <docs>/<domain>/diagrams/.receipts`
   to `finalize`. Only a passing `finalize` counts.
-- Add a block to `stages.plan.blocks`, after the quotes:
-  `{"type": "diagram", "title": "서버 · 앱 흐름", "sub": "<what it covers>", "src": "diagrams/<task>-<slug>.html", "height": 600}`.
+- Add the `flow` slot to `stages.plan.blocks`:
+  `{"slot": "flow", "type": "diagram", "sub": "<what it covers>", "src": "diagrams/<task>-<slug>.html", "height": 600}`.
   Page 01 shows it in place, and the shared copies carry it inside the file.
 - When a later answer changes the flow, edit the candidate, rerun `finalize`, rebuild.
 
@@ -223,9 +226,11 @@ be re-applied, never ignored.
 Write `stages.tasks` from the conclusions of the stages that exist (plus the `screens.json` rows you
 cite). For a `tasks`-only task, the conclusion carries the scope in one or two sentences.
 
-- One `checklist` block per Phase (`"id": "P1"`), ordered bottom-up: types · constants → data · API →
-  state · hooks → UI → wiring. A Phase ends in something checkable; its last item is `P<n>-V`
-  `검증: …` with the command or screen check.
+- One `phase` slot per Phase (`"slot": "phase", "id": "P1"`), ordered bottom-up: types · constants →
+  data · API → state · hooks → UI → wiring. All Phases split on that one axis; screen work groups by
+  screen, and one piece of UI (a menu, a panel) lives in exactly one Phase. A Phase ends in something
+  checkable; its last item is `P<n>-V` `검증: …` with the command or screen check — never a separate
+  마무리 Phase whose item repeats the checks.
 - Each item: a title naming what gets built, then `rows` — `파일`, `SOT` (`[[S5]] [[S6]]`),
   `재사용` / `패턴` from a real look at the codebase. Do not restate behavior the SOT map already
   holds; cite the row.
@@ -297,7 +302,8 @@ order — each item is ticked only when it actually happened:
 
 - D1: rewrite SOT evidence from plan-time guesses to real `file:line`, update `base` to the current
   short SHAs.
-- D2: list every remaining `calc` row and server or PRD request.
+- D2: list every remaining `calc` row and server or PRD request as rows of the `requests` slot
+  (받는 쪽 · 요청 · 근거); with none, leave the slot out.
 - D3: run the host's code review on the branch's changes (`/code-review` in Claude Code, `/review`
   in Codex; with neither, review the diff yourself against the plan) and fix what is critical. Refactor only what it
   flags.
@@ -359,10 +365,11 @@ investigation lives in `stages.plan`, never in `grill` blocks, `verify` or `task
 1. `flow.py add <task.json> plan` when the task has no `plan`; it makes the stage with status `now`.
    When `plan` exists, append to its `stages.plan.blocks` and set it back to `now`. Either way set
    the stage that was `now` to `wait` — `check` fails with two `now` stages.
-2. Write the investigation as blocks under a title naming the problem: the symptom and its cause as a
-   `text` block; the evidence as real `file:line` (`<code>src/foo.ts:42</code>`) read in the code, not
-   guessed; the candidate fixes as one `table` block (`columns` 수정안 · 바꾸는 곳 · 장점 · 단점, one
-   row per option — never an HTML `<table>` inside a `text` block); the recommendation and its reason as a `text` block. Add one `conclusion` item
+2. Write the investigation into the `problem-*` slots, each with `"name": "<the problem>"`: the symptom
+   and its cause in `problem-cause`, with the evidence as real `file:line` (`<code>src/foo.ts:42</code>`)
+   read in the code, not guessed; the candidate fixes in `problem-fixes` (수정안 · 바꾸는 곳 · 장점 · 단점,
+   one row per option — never an HTML `<table>` inside a text block); the recommendation and its reason
+   in `problem-pick`. Add one `conclusion` item
    naming the new problem and the recommended fix.
 3. A choice the user has to make (which fix, whether it is in scope) → a `grill` round
    (§ Step 3) whose question points at the plan's table instead of repeating it, `plan` set to
@@ -426,6 +433,10 @@ they skip, no filler (전반적으로, ~등을 개선, 안정성 향상), and wh
 was intended. Full rules: `<skill>/../../rules/writing.md`.
 
 This applies to chat and to every sentence in the JSON — conclusions, decisions, `rule` and `note`.
+The format comes before the sentences: put each fact in its slot (`references/schema.md`), classify
+inside the slot so nothing is said twice or split in two and nothing is left out, then write.
+`flow.py check` catches what a pattern can see — a block outside the form, a sentence stated twice, a
+Phase no conclusion covers, `~` ranges, `문제 3` pointers, bare identifiers.
 Chat messages at a stop are two or three lines plus what the user should do; the detail is in the page.
 
 ## Rules
@@ -447,6 +458,7 @@ Chat messages at a stop are two or three lines plus what the user should do; the
   evidence, fix comparison table and recommendation as plan blocks; never `followUps`, never an external document
 - **Never write legacy documents** — anything under `docs/` outside a domain folder is read only
 - **`flow.py check` passes before reporting a stage done**
+- **Format first** — every block fills a slot from `references/schema.md`; a fact goes in one slot row and is cited by ID everywhere else
 - **Create a stage only when the task needs it** — `add` it at the moment the need appears, never "just in case"
 - **Every core stage is required; personal settings only extend** — own stages, attachments and
   commands add; labels and style change only that person's pages. What a setting writes into a task
