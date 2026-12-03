@@ -537,8 +537,7 @@ def diagram(ctx, b):
 def heading(b):
     hid = f' id="{esc(b["id"])}"' if b.get("id") else ""
     small = f'<small>{esc(b["sub"])}</small>' if b.get("sub") else ""
-    tag, cls = ("h3", ' class="minor"') if b.get("minor") else ("h2", "")
-    return f'<{tag}{hid}{cls}>{esc(b.get("title", ""))}{small}</{tag}>'
+    return f'<h2{hid}>{esc(b.get("title", ""))}{small}</h2>'
 
 
 def verdict_badge(cell, allowed):

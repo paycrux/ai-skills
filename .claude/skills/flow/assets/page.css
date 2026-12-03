@@ -1,6 +1,7 @@
 /* Grid system (Swiss / Basel): hierarchy comes from columns, space and type size — never from rules or boxes.
-   12 page columns: section labels 1–3, content 4–12. Inside content, a secondary label takes 2 columns
-   and its value the other 7. Every line height is a multiple of --b and every vertical gap a multiple of --lh. */
+   12 page columns: a title sits above its content and both span the full width. Three title levels by size:
+   group title (h2.part) > block title (h2) > table header (th). Inside content, a secondary label takes
+   2 columns and its value the rest. Every line height is a multiple of --b and every vertical gap a multiple of --lh. */
 :root {
   --bg: #ffffff;
   --fg: #111111;
@@ -40,7 +41,7 @@ small { font-size: var(--t-s); line-height: var(--l-s); }
 /* page grid */
 .page { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gutter); align-items: start; max-width: 1920px; margin: 0 auto; padding: calc(var(--lh) * 2) calc(var(--lh) * 2) calc(var(--lh) * 6); }
 .page.wide { max-width: 2400px; }
-.page > * { grid-column: 4 / 13; min-width: 0; }
+.page > * { grid-column: 1 / 13; min-width: 0; }
 .page > .head { grid-column: 1 / 13; position: relative; margin-bottom: calc(var(--lh) * 2); }
 .page > .head h1 { font-size: var(--t-l); line-height: var(--l-l); font-weight: 700; letter-spacing: -0.025em; margin: 0; display: flex; gap: var(--b) calc(var(--b) * 2); align-items: center; padding-right: 120px; }
 .page > .head h1 .n { display: inline-grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; font: 700 15px var(--font); box-shadow: inset 0 0 0 1.5px var(--faint); color: var(--muted); }
@@ -48,8 +49,8 @@ small { font-size: var(--t-s); line-height: var(--l-s); }
 .page > .head h1 .n.now { background: var(--st-now); color: #ffffff; box-shadow: none; }
 .page > .head h1 .n.ask { background: var(--st-ask); color: #ffffff; box-shadow: none; }
 /* a section: its label in columns 1–3, its body starts on the same baseline in 4–12 */
-.page > h2 { grid-column: 1 / 4; font-size: var(--t-b); line-height: var(--l-b); font-weight: 700; margin: calc(var(--lh) * 3) 0 0; }
-.page > h2 + * { margin-top: calc(var(--lh) * 3); }
+.page > h2 { grid-column: 1 / 13; font-size: var(--t-b); line-height: var(--l-b); font-weight: 700; margin: calc(var(--lh) * 2) 0 0; }
+.page > h2 + * { margin-top: calc(var(--b) * 2); }
 .page > h2 small, .page > h2.screen small { display: block; font-weight: 400; font-size: var(--t-s); line-height: var(--l-s); color: var(--muted); margin-top: var(--b); }
 .page > h3 { font-size: var(--t-b); line-height: var(--l-b); font-weight: 700; margin: calc(var(--lh) * 2) 0 var(--b); }
 .page.wide > .cols, .page.wide > .sum, .page > .meta { grid-column: 1 / 13; }
@@ -66,8 +67,8 @@ small { font-size: var(--t-s); line-height: var(--l-s); }
 /* the secondary label column: label in content columns 1–2, value in 3–9 (page 4–5 | 6–12) */
 .rows, .qf, .log, .cbody, .cgroup, .qgroup, .check, .check > li, .quotes, .intent, .page > .stage-card .cbody { display: grid; grid-template-columns: subgrid; }
 .check > li, .rows, .qf, .cgroup, .qgroup { grid-column: 1 / -1; }
-/* a <details> wraps its content in a slot that breaks subgrid, so a question declares the content's nine columns itself */
-.q { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); column-gap: var(--gutter); }
+/* a <details> wraps its content in a slot that breaks subgrid, so a question declares the content's twelve columns itself */
+.q { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gutter); }
 .rows > dt, .qf > dt, .log > dt, .cgroup > h3, .qgroup > h4 { grid-column: 1 / 3; font-size: var(--t-s); line-height: var(--l-b); font-weight: 600; color: var(--muted); margin: 0; }
 .rows > dd, .qf > dd, .log > dd, .cgroup > ul, .qgroup > ul { grid-column: 3 / -1; min-width: 0; }
 .rows > dt ~ dt, .qf > dt ~ dt, .log > dt ~ dt { margin-top: var(--b); }
@@ -79,12 +80,12 @@ small { font-size: var(--t-s); line-height: var(--l-s); }
 
 /* conclusion: the block every later stage reads; set larger, never boxed */
 .conclusion { grid-column: 1 / 13 !important; display: grid; grid-template-columns: subgrid; align-items: start; margin: 0; }
-.conclusion h2 { grid-column: 1 / 4; margin: 0; font-size: var(--t-b); line-height: var(--l-m); font-weight: 700; display: flex; align-items: center; gap: var(--b); }
+.conclusion h2 { grid-column: 1 / 13; margin: 0 0 calc(var(--b) * 2); font-size: var(--t-b); line-height: var(--l-m); font-weight: 700; display: flex; align-items: center; gap: var(--b); }
 .conclusion h2::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--st-done); }
 .conclusion[data-status="now"] h2::before { background: var(--st-now); }
 .conclusion[data-status="ask"] h2::before { background: var(--st-ask); }
 .conclusion[data-status="wait"] h2::before { background: transparent; box-shadow: inset 0 0 0 1.5px var(--faint); }
-.conclusion .cbody { grid-column: 4 / 13; }
+.conclusion .cbody { grid-column: 1 / 13; }
 .conclusion ul { margin: 0; padding: 0; list-style: none; font-size: var(--t-m); line-height: var(--l-m); }
 .conclusion ul.cbody { display: block; }
 .conclusion li + li { margin-top: calc(var(--b) * 2); }
@@ -117,10 +118,7 @@ tbody tr:first-child td { padding-top: var(--b); }
 .page > .stickyhead[hidden] { display: none; }
 .page > .stickyhead table { display: table; table-layout: fixed; overflow: visible; max-width: none; margin: 0; }
 .page > .stickyhead thead th { background: var(--bg); }
-.page > h3.minor { grid-column: 1 / 13; font-size: 13px; line-height: 1.5; font-weight: 700; color: var(--muted); margin: 28px 0 8px; }
-.page > h3.minor small { display: block; font-weight: 400; margin-top: 2px; }
-.page > h3.minor + * { margin-top: 0; }
-h2.part small { display: block; font-size: 14px; font-weight: 400; line-height: 1.65; color: var(--muted); margin-top: 8px; max-width: 46em; }
+.page > h2.part small { font-size: var(--t-b); line-height: var(--l-b); max-width: 46em; }
 .tbl a.rowid { color: inherit; text-decoration: none; }
 .tbl a.rowid:hover { text-decoration: underline; }
 .tbl .backrefs { margin-top: 6px; font-size: 12px; line-height: 1.9; white-space: normal; max-width: 9em; }
@@ -199,7 +197,7 @@ tr.ask td { background: color-mix(in srgb, var(--accent) 6%, transparent); }
 
 /* task overview: one row per stage */
 .stage-card { grid-column: 1 / 13 !important; display: grid; grid-template-columns: subgrid; align-items: start; padding: 0 0 calc(var(--lh) * 2); }
-.stage-card h2 { grid-column: 1 / 4; margin: 0; font-size: var(--t-b); line-height: var(--l-b); display: flex; flex-direction: column; }
+.stage-card h2 { grid-column: 1 / 13; margin: 0 0 calc(var(--b) * 2); font-size: var(--t-b); line-height: var(--l-b); display: flex; flex-direction: column; }
 .stage-card h2 a { text-decoration: none; display: flex; gap: calc(var(--b) * 2); align-items: center; }
 .stage-card h2 a:hover { text-decoration: underline; }
 .stage-card h2 .n { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; font: 700 12px var(--font); box-shadow: inset 0 0 0 1.5px var(--faint); color: var(--muted); }
@@ -209,7 +207,7 @@ tr.ask td { background: color-mix(in srgb, var(--accent) 6%, transparent); }
 .stage-card .st { display: flex; flex-wrap: wrap; column-gap: calc(var(--b) * 2); font-size: var(--t-s); line-height: var(--l-s); font-weight: 400; color: var(--muted); margin: var(--b) 0 0 36px; }
 .stage-card.ask .st { color: var(--st-ask); }
 .stage-card.wait h2 a { color: var(--muted); }
-.stage-card .cbody { grid-column: 4 / 13; }
+.stage-card .cbody { grid-column: 1 / 13; }
 .stage-card .cbody > ul { grid-column: 1 / -1; }
 .stage-card ul { margin: 0; padding: 0; list-style: none; }
 .stage-card li + li { margin-top: var(--b); }
@@ -230,11 +228,11 @@ tr.ask td { background: color-mix(in srgb, var(--accent) 6%, transparent); }
 /* domain and root lists */
 .cards { grid-column: 1 / 13 !important; }
 .row { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gutter); padding: 0 0 calc(var(--lh) * 1.5); }
-.row > h3 { grid-column: 1 / 4; margin: 0; font-size: var(--t-b); line-height: var(--l-b); }
+.row > h3 { grid-column: 1 / 13; margin: 0 0 var(--b); font-size: var(--t-b); line-height: var(--l-b); }
 .row > h3 a { text-decoration: none; }
 .row > h3 a:hover { text-decoration: underline; }
 .row > h3 small { display: block; font-weight: 400; color: var(--muted); margin-top: 2px; }
-.row > div { grid-column: 4 / 13; font-size: 15px; }
+.row > div { grid-column: 1 / 13; font-size: 15px; }
 .st-dot { display: inline-flex; align-items: center; gap: var(--b); font-size: 12px; color: var(--muted); }
 .st-dot::before { content: ""; width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--faint); }
 .st-dot.done::before { background: var(--st-done); box-shadow: none; }
@@ -385,7 +383,7 @@ tbody tr[data-i] { cursor: pointer; scroll-margin-top: 96px; }
 /* a screen heading spans the page; a part (화면 · SOT 맵) is set apart by space and size, never a rule */
 .page > h2.screen { grid-column: 1 / 13; font-size: var(--t-m); line-height: var(--l-m); letter-spacing: -0.015em; margin-top: calc(var(--lh) * 3); }
 .page > h2.screen + * { margin-top: 0; }
-.page > h2.part { grid-column: 1 / 13; font-size: var(--t-l); line-height: var(--l-l); letter-spacing: -0.025em; margin-top: calc(var(--lh) * 6); }
+.page > h2.part { grid-column: 1 / 13; font-size: var(--t-m); line-height: var(--l-m); letter-spacing: -0.015em; margin-top: calc(var(--lh) * 4); }
 .page > h2.part + * { margin-top: var(--lh); }
 .page > .meta + .cols { margin-top: 0; }
 

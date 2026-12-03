@@ -10,7 +10,8 @@ results, findings and scenarios, not the screens and Phases of a feature. A slot
 page needs to draw every document of that kind the same way: `part` (the group heading it sits under),
 `widths` and `minWidth` (column ratio, and a width under which the table scrolls sideways), `groups`
 (a header over several columns), `rowIds` (each first cell is an ID other places link to), `verdicts`
-(columns that hold one value from a fixed list, drawn as a badge) and `titled` (each block keeps its own
+(columns that hold one value from a fixed list, drawn as a badge), `code` (columns whose header already
+says the cell is a command, path or file, so a bare one needs no label) and `titled` (each block keeps its own
 title, for a slot that repeats per group).
 
 validate(task) -> [(kind, where, message)]; infer(stage, block, kind) -> slot key | "drop" | None."""
@@ -52,13 +53,15 @@ SLOTS = {
 VERDICT = {"Pass": "done", "Partial": "v-partial", "Fail": "v-fail", "Blocked": "v-blocked", "N/T": "out", "N/A": "to"}
 FINDING = {"결함": "v-fail", "확인 필요": "out", "환경 이슈": "to"}
 QA_RESULT = ["ID", "iOS", "Android", "화면과 진입", "사전 조건", "단계", "기대 결과", "iOS", "Android"]
+# What an integration test's verify conclusion says, one labelled line each, in this order.
+TYPE_CONCLUSION = {QA_TYPE: {"verify": ("목표", "검증 환경", "달성", "링크")}}
 TYPE_SLOTS = {
     QA_TYPE: {
         "plan": [
             {"key": "targets", "type": "table", "title": "대상 머지", "columns": ["커밋", "PR", "Jira", "내용", "시나리오 묶음", "시나리오 수"]},
-            {"key": "basis", "type": "table", "title": "근거로 읽은 것", "columns": ["근거", "읽은 방법", "쓴 곳"], "unique": True},
-            {"key": "env", "type": "table", "title": "환경", "columns": ["항목", "값", "근거"], "unique": True},
-            {"key": "build", "type": "table", "title": "빌드와 실행", "columns": ["구분", "명령", "설명"]},
+            {"key": "basis", "type": "table", "title": "근거로 읽은 것", "columns": ["근거", "읽은 방법", "쓴 곳"], "code": [1], "unique": True},
+            {"key": "env", "type": "table", "title": "환경", "columns": ["항목", "값", "근거"], "code": [2], "unique": True},
+            {"key": "build", "type": "table", "title": "빌드와 실행", "columns": ["구분", "명령", "설명"], "code": [1]},
         ],
         "verify": [
             {"key": "verdicts", "type": "table", "part": "결과", "title": "기능별 판정", "columns": ["묶음", "기능", "시나리오 수", "iOS", "Android"], "unique": True},
@@ -67,14 +70,14 @@ TYPE_SLOTS = {
             {"key": "findings", "type": "table", "part": "문제", "title": "발견한 문제", "columns": ["ID", "문제", "재현", "시나리오", "구분"],
              "widths": [0.5, 4, 3, 0.5, 2], "rowIds": True, "verdicts": {4: FINDING}, "unique": True},
             {"key": "criteria", "type": "table", "part": "시나리오 및 결과", "title": "출처와 판정 기준",
-             "columns": ["묶음", "PR", "Jira", "기존 flow 문서", "시나리오를 가져온 곳", "판정 기준과 주의", "시나리오별 출처", "Maestro"], "unique": True},
+             "columns": ["묶음", "PR", "Jira", "기존 flow 문서", "시나리오를 가져온 곳", "판정 기준과 주의", "시나리오별 출처", "Maestro"], "code": [3, 7], "unique": True},
             {"key": "scenarios", "type": "table", "part": "시나리오 및 결과", "title": "", "repeat": True, "titled": True, "columns": QA_RESULT,
              "groups": [{"title": "결과", "from": 1, "span": 2}, {"title": "플랫폼", "from": 7, "span": 2}],
              "widths": [0.7, 0.8, 0.8, 2, 2, 2, 2, 3.2, 3.2], "minWidth": 1700, "rowIds": True, "verdicts": {1: VERDICT, 2: VERDICT}, "unique": True},
             {"key": "approach", "type": "text", "part": "테스트 방법론", "title": "검증 방법"},
             {"key": "env", "type": "table", "part": "테스트 방법론", "title": "테스트 환경", "columns": ["항목", "iOS", "Android"], "unique": True},
             {"key": "devices", "type": "table", "part": "테스트 방법론", "title": "실기기가 필요한 시나리오", "columns": ["ID", "시나리오", "실기기가 필요한 이유", "시뮬레이터 대체"], "unique": True},
-            {"key": "check-steps", "type": "table", "part": "테스트 방법론", "title": "할 일과 명령", "repeat": True, "named": True, "columns": ["플랫폼", "할 일", "명령이나 위치"]},
+            {"key": "check-steps", "type": "table", "part": "테스트 방법론", "title": "할 일과 명령", "repeat": True, "named": True, "columns": ["플랫폼", "할 일", "명령이나 위치"], "code": [2]},
             {"key": "check-values", "type": "table", "part": "테스트 방법론", "title": "볼 값", "repeat": True, "named": True},
         ],
     },
@@ -165,7 +168,7 @@ def infer(stage, block, kind=None):
     t = block.get("type")
     if kind in TYPE_SLOTS and stage in TYPE_SLOTS[kind]:
         if t == "part":
-            return "drop"
+            return None if plain(block.get("sub")) else "drop"
         title = re.sub(r"^부록 [A-Z]\.\s*", "", str(block.get("title", "")).strip())
         key = TYPE_TITLES[kind].get(stage, {}).get(title)
         if not key and t == "table":
@@ -205,6 +208,11 @@ def validate(task):
                 out.append(("screen-ref", f"screen 결론 {i}", "화면 결론은 정한 SOT 행([[S5]])을 가리켜요 — 기획 결론과 겹치지 않게"))
             if key == "plan" and sot:
                 out.append(("plan-ref", f"plan 결론 {i}", "기획 결론이 SOT 행을 가리켜요 — 화면 결론에 두고, 기획 결론은 범위만 말해요"))
+        shape = TYPE_CONCLUSION.get(kind, {}).get(key)
+        if shape and st.get("status") != "wait":
+            labels = [(plain(c).split(":", 1)[0].strip() if ":" in plain(c) else "")[:12] for c in conclusion]
+            if labels != list(shape):
+                out.append(("conclusion-shape", f"{key} 결론", f"{kind} 결론은 {', '.join(f'{x}:' for x in shape)}로 시작하는 {len(shape)}줄이에요 — 지금 {', '.join(x or '(라벨 없음)' for x in labels) or '비어 있음'}"))
         if not slotted(key, kind):
             continue
         keys = ", ".join(x["key"] for x in slots(key, kind))
@@ -227,7 +235,7 @@ def validate(task):
             if s.get("titled") and not b.get("title"):
                 out.append(("no-title", where, f"slot '{k}'는 묶음마다 반복해요 — 블록마다 title(묶음 이름)을 적어요"))
             if s.get("named") and not b.get("name"):
-                out.append(("no-name", where, f"slot '{k}'에는 어떤 문제인지 name이 있어야 해요"))
+                out.append(("no-name", where, f"slot '{k}'는 묶음(문제, 확인 방법)마다 반복해요 — 블록마다 name을 적어요"))
             tag = (k, b.get("name")) if s.get("named") else k
             if not s.get("repeat") and tag in used:
                 out.append(("slot-twice", where, f"slot '{k}'가 두 번 나와요 — 같은 분류는 한 블록에 모아요"))
@@ -242,7 +250,7 @@ def validate(task):
     return out
 
 
-TABLE_OPTIONS = ("widths", "minWidth", "groups", "rowIds", "verdicts")
+TABLE_OPTIONS = ("widths", "minWidth", "groups", "rowIds", "verdicts", "code")
 
 
 def first_line(cell):

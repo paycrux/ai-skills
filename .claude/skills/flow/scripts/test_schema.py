@@ -199,7 +199,9 @@ def qa():
         "stages": {
             "plan": {"status": "done", "summary": "커밋 1개", "conclusion": ["대상은 커밋 1개예요."], "blocks": [
                 {"slot": "targets", "type": "table", "rows": [["abc1234", "#1", "-", "GA 이벤트", "GA", "1"]]}]},
-            "verify": {"status": "done", "summary": "시나리오 2개", "conclusion": ["Fail 1건이에요 [[B1]]."], "blocks": [
+            "verify": {"status": "done", "summary": "시나리오 2개", "conclusion": [
+                "목표: v1에 들어온 PR을 릴리즈 전에 확인", "검증 환경: iOS 시뮬레이터, Android 실기기",
+                "달성: 시나리오 2개 실행, Fail 1건 [[B1]]", "링크: PR 본문"], "blocks": [
                 {"slot": "scenarios", "type": "table", "title": "GA", "rows": [row]},
                 {"slot": "findings", "type": "table", "rows": [["B1", "값이 빠짐", "결제하기", "[[GA-1]]", "결함<br>Android Fail"]]},
                 {"slot": "scenarios", "type": "table", "title": "IL", "rows": [["IL-1"] + row[1:2] * 2 + row[3:]]},
@@ -211,6 +213,11 @@ def qa():
 class TypeSlotTest(unittest.TestCase):
     def test_integration_test_fills_its_own_slots(self):
         self.assertEqual(schema.validate(qa()), [])
+
+    def test_verify_conclusion_has_its_four_lines(self):
+        t = qa()
+        t["stages"]["verify"]["conclusion"] = ["Fail 1건이에요 [[B1]]."]
+        self.assertIn("conclusion-shape", kinds(t))
 
     def test_feature_slots_do_not_apply_to_it(self):
         t = qa()
@@ -250,6 +257,7 @@ class TypeSlotTest(unittest.TestCase):
             kind = "part" if key == "drop" else "table"
             self.assertEqual(schema.infer("verify", {"type": kind, "title": title}, "통합 테스트"), key)
         self.assertEqual(schema.infer("verify", {"type": "table", "title": "GA", "columns": schema.QA_RESULT}, "통합 테스트"), "scenarios")
+        self.assertIsNone(schema.infer("verify", {"type": "part", "title": "방법론", "sub": "검증은 …"}, "통합 테스트"))
 
 
 if __name__ == "__main__":

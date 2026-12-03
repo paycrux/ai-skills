@@ -106,8 +106,9 @@ def statement_units(task):
             if b.get("type") == "text":
                 yield name, b.get("html", ""), None
             elif b.get("type") == "table":
+                code = set(b.get("code") or [])
                 for r, row in enumerate(b.get("rows") or [], 1):
-                    yield f"{name} {r}행", " ".join(str(c) for c in row[1:]), f"{key}/{id(b)}"
+                    yield f"{name} {r}행", " ".join(str(c) for i, c in enumerate(row) if i and i not in code), f"{key}/{id(b)}"
             elif b.get("type") == "checklist":
                 for it in b.get("items") or []:
                     for n, row in enumerate(r for r in it.get("rows") or [] if r and r[0] == "결정"):
@@ -157,13 +158,16 @@ def exclusive(task, out):
                 elif sig not in cols:
                     cols[sig] = (b.get("title", ""), b.get("slot"))
                 cell_rules(name, b, out)
+                code = set(b.get("code") or [])
                 for r, row in enumerate(b.get("rows") or [], 1):
-                    for c in row[1:]:
+                    for c in [x for i, x in enumerate(row) if i and i not in code]:
                         if bare_identifier(c):
                             out.append(("bare-id", f"{name} {r}행", f"식별자만 있는 칸({plain(c)}) — 어디의 무엇인지 앞에 붙여요 (예: 데몬 MCP 서버 <code>…</code>)"))
             if b.get("type") == "text" and plain(b.get("html")) in EMPTY:
                 out.append(("empty-block", name, "내용이 없는 블록이에요 — 지워요"))
         for i, c in enumerate(st.get("conclusion") or [], 1):
+            if NESTED.search(str(c or "")):
+                out.append(("cell-nest", f"{key} 결론 {i}", "결론 줄 안에 표 · 작은 글씨 · 제목이 있어요 — \"라벨: 값\" 한 줄씩으로 써요"))
             blocks = local_blocks(c)
             if len(blocks) >= 3:
                 out.append(("packed", f"{key} 결론 {i}", f"결론 한 줄이 블록 {len(blocks)}개({', '.join(sorted(blocks))})를 담아요 — 한 줄에 한 사실로 나눠요"))

@@ -414,7 +414,8 @@ class Index:
                     sot_ids |= {m.get("id") for m in s.get("markers", [])} | {o.get("id") for o in s.get("offscreen", [])}
                 tasks = {}
                 for f in task_files(d):
-                    t = read_json(f)
+                    # Row IDs a slot makes addressable (rowIds) exist only once the slot is filled in.
+                    t = schema.expand(read_json(f))
                     tasks[t["id"]] = set(task_items(t))
                 self.cache[name] = (sot_ids, tasks)
         return self.cache[name]
@@ -596,7 +597,7 @@ def check_task(f, domain, index, problems):
             for v in node:
                 gather_rows(v)
 
-    gather_rows({k: v for k, v in stages.items() if k != "grill"})
+    gather_rows({k: v for k, v in schema.expand(copy.deepcopy(t))["stages"].items() if k != "grill"})
     for rid in sorted({r for r in rows if rows.count(r) > 1 or r in ids}):
         problems.append(f"{rel}: 행 ID {rid}가 겹쳐요")
     walk_refs(stages, None, lambda raw, owner: check_ref(raw, domain, t.get("id"), index, problems, rel))

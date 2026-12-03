@@ -113,6 +113,11 @@ class CellTest(unittest.TestCase):
     def test_three_sentences_on_one_line_fail(self):
         self.assertIn("cell-prose", self.cell("빈 상태를 더해요. 문구는 기획서를 따라요. 아이콘은 없어요."))
 
+    def test_table_inside_a_conclusion_line_fails(self):
+        t = base()
+        t["stages"]["plan"]["conclusion"] = ["<table><tr><td>목표</td><td>목록</td></tr></table>"]
+        self.assertIn("cell-nest", kinds(t))
+
     def test_repeated_slot_shares_its_columns(self):
         t = base()
         a = t["stages"]["plan"]["blocks"][1] | {"slot": "scenarios", "title": "GA"}
@@ -154,6 +159,12 @@ class WritingTest(unittest.TestCase):
         t = base()
         t["stages"]["plan"]["blocks"][1]["rows"].append(["상태", "공용 스키마 <code>schema.ts</code>", "칩을 붙여요"])
         self.assertEqual(kinds(t), [])
+
+    def test_bare_identifier_in_a_code_column_passes(self):
+        t = base()
+        t["stages"]["plan"]["blocks"][1]["rows"][0][2] = "<code>yarn build</code>"
+        t["stages"]["plan"]["blocks"][1]["code"] = [2]
+        self.assertNotIn("bare-id", kinds(t))
 
     def test_tilde_range_fails(self):
         t = base()
@@ -302,6 +313,25 @@ class PageCssTest(unittest.TestCase):
                re.search(r"inset\s+-?\d+(\.\d+)?px\s+0\s+0\s+(var|#)|inset\s+0\s+-?\d+px\s+0\s+(var|#)", body):
                 bad.append(sel)
         self.assertEqual(bad, [])
+
+    def rule(self, selector):
+        m = re.search(r"(?:^|\n)" + re.escape(selector) + r"\s*\{([^{}]*)\}", CSS.read_text())
+        self.assertIsNotNone(m, selector)
+        return m.group(1)
+
+    def size(self, selector):
+        body = self.rule(selector)
+        token = re.search(r"font-size:\s*var\(--t-(\w)\)", body).group(1)
+        return dict(re.findall(r"--t-(\w):\s*(\d+)px", CSS.read_text()))[token]
+
+    def test_titles_sit_above_full_width_content(self):
+        for sel in (".page > *", ".page > h2", ".conclusion h2", ".conclusion .cbody", ".stage-card h2", ".stage-card .cbody"):
+            self.assertIn("grid-column: 1 / 13", self.rule(sel), sel)
+
+    def test_group_title_outranks_table_title_outranks_header(self):
+        part, title, head = (int(self.size(s)) for s in (".page > h2.part", ".page > h2", "th"))
+        self.assertGreater(part, title)
+        self.assertGreater(title, head)
 
     def test_vertical_space_follows_the_baseline_unit(self):
         root = re.search(r":root\s*\{([^}]*)\}", CSS.read_text()).group(1)
