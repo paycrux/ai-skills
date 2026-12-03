@@ -89,6 +89,37 @@ class MutuallyExclusiveTest(unittest.TestCase):
         self.assertIn("packed", kinds(t))
 
 
+class CellTest(unittest.TestCase):
+    """A cell is plain lines: no table, small grey label or heading inside it, no column name repeated as a
+    label, no run of sentences."""
+
+    def cell(self, text):
+        t = base()
+        t["stages"]["plan"]["blocks"][1]["rows"][0][2] = text
+        return kinds(t)
+
+    def test_table_inside_a_cell_fails(self):
+        self.assertIn("cell-nest", self.cell("<table><tr><td>a</td></tr></table>"))
+
+    def test_small_label_inside_a_cell_fails(self):
+        self.assertIn("cell-nest", self.cell("<small>근거</small> 빈 상태를 더해요"))
+
+    def test_column_name_repeated_as_a_label_fails(self):
+        self.assertIn("cell-label", self.cell("바뀌는 것: 빈 상태를 더해요"))
+
+    def test_other_label_lines_pass(self):
+        self.assertEqual(self.cell("화면: 빈 상태를 더해요<br>문구: 기획서 그대로"), [])
+
+    def test_three_sentences_on_one_line_fail(self):
+        self.assertIn("cell-prose", self.cell("빈 상태를 더해요. 문구는 기획서를 따라요. 아이콘은 없어요."))
+
+    def test_repeated_slot_shares_its_columns(self):
+        t = base()
+        a = t["stages"]["plan"]["blocks"][1] | {"slot": "scenarios", "title": "GA"}
+        t["stages"]["plan"]["blocks"][1:] = [a, copy.deepcopy(a) | {"title": "IL"}]
+        self.assertNotIn("same-columns", kinds(t))
+
+
 class CollectivelyExhaustiveTest(unittest.TestCase):
     def test_tasks_conclusion_missing_a_phase_fails(self):
         t = base()

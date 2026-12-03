@@ -5,11 +5,19 @@ table columns and where it sits; a slot that is not `repeat` holds one block, so
 never split across two blocks. Checklist item rows take labels from one closed list. The page draws
 slots in the order listed here. Own stages (`<id>:<key>`) stay free-form.
 
-validate(task) -> [(kind, where, message)]; infer(stage, block) -> slot key | "drop" | None."""
+A task type may replace a stage's slots (TYPE_SLOTS): an integration test (통합 테스트) records targets,
+results, findings and scenarios, not the screens and Phases of a feature. A slot can also carry what the
+page needs to draw every document of that kind the same way: `part` (the group heading it sits under),
+`widths` and `minWidth` (column ratio, and a width under which the table scrolls sideways), `groups`
+(a header over several columns), `rowIds` (each first cell is an ID other places link to), `verdicts`
+(columns that hold one value from a fixed list, drawn as a badge) and `titled` (each block keeps its own
+title, for a slot that repeats per group).
+
+validate(task) -> [(kind, where, message)]; infer(stage, block, kind) -> slot key | "drop" | None."""
 
 import re
 
-from model import REF, is_plugin_key
+from model import QA_TYPE, REF, is_plugin_key
 
 SLOTS = {
     "plan": [
@@ -41,6 +49,36 @@ SLOTS = {
         {"key": "deploy", "type": "checklist", "title": "배포"},
     ],
 }
+VERDICT = {"Pass": "done", "Partial": "v-partial", "Fail": "v-fail", "Blocked": "v-blocked", "N/T": "out", "N/A": "to"}
+FINDING = {"결함": "v-fail", "확인 필요": "out", "환경 이슈": "to"}
+QA_RESULT = ["ID", "iOS", "Android", "화면과 진입", "사전 조건", "단계", "기대 결과", "iOS", "Android"]
+TYPE_SLOTS = {
+    QA_TYPE: {
+        "plan": [
+            {"key": "targets", "type": "table", "title": "대상 머지", "columns": ["커밋", "PR", "Jira", "내용", "시나리오 묶음", "시나리오 수"]},
+            {"key": "basis", "type": "table", "title": "근거로 읽은 것", "columns": ["근거", "읽은 방법", "쓴 곳"], "unique": True},
+            {"key": "env", "type": "table", "title": "환경", "columns": ["항목", "값", "근거"], "unique": True},
+            {"key": "build", "type": "table", "title": "빌드와 실행", "columns": ["구분", "명령", "설명"]},
+        ],
+        "verify": [
+            {"key": "verdicts", "type": "table", "part": "결과", "title": "기능별 판정", "columns": ["묶음", "기능", "시나리오 수", "iOS", "Android"], "unique": True},
+            {"key": "open", "type": "table", "part": "결과", "title": "끝까지 확인하지 못한 시나리오", "columns": ["ID", "화면과 진입", "iOS", "Android"], "unique": True},
+            {"key": "legend", "type": "table", "part": "결과", "title": "판정과 문제 구분", "columns": ["표시", "뜻"], "unique": True},
+            {"key": "findings", "type": "table", "part": "문제", "title": "발견한 문제", "columns": ["ID", "문제", "재현", "시나리오", "구분"],
+             "widths": [0.5, 4, 3, 0.5, 2], "rowIds": True, "verdicts": {4: FINDING}, "unique": True},
+            {"key": "criteria", "type": "table", "part": "시나리오 및 결과", "title": "출처와 판정 기준",
+             "columns": ["묶음", "PR", "Jira", "기존 flow 문서", "시나리오를 가져온 곳", "판정 기준과 주의", "시나리오별 출처", "Maestro"], "unique": True},
+            {"key": "scenarios", "type": "table", "part": "시나리오 및 결과", "title": "", "repeat": True, "titled": True, "columns": QA_RESULT,
+             "groups": [{"title": "결과", "from": 1, "span": 2}, {"title": "플랫폼", "from": 7, "span": 2}],
+             "widths": [0.7, 0.8, 0.8, 2, 2, 2, 2, 3.2, 3.2], "minWidth": 1700, "rowIds": True, "verdicts": {1: VERDICT, 2: VERDICT}, "unique": True},
+            {"key": "approach", "type": "text", "part": "테스트 방법론", "title": "검증 방법"},
+            {"key": "env", "type": "table", "part": "테스트 방법론", "title": "테스트 환경", "columns": ["항목", "iOS", "Android"], "unique": True},
+            {"key": "devices", "type": "table", "part": "테스트 방법론", "title": "실기기가 필요한 시나리오", "columns": ["ID", "시나리오", "실기기가 필요한 이유", "시뮬레이터 대체"], "unique": True},
+            {"key": "check-steps", "type": "table", "part": "테스트 방법론", "title": "할 일과 명령", "repeat": True, "named": True, "columns": ["플랫폼", "할 일", "명령이나 위치"]},
+            {"key": "check-values", "type": "table", "part": "테스트 방법론", "title": "볼 값", "repeat": True, "named": True},
+        ],
+    },
+}
 ROW_LABELS = ("파일", "SOT", "재사용", "패턴", "결정", "blocker", "증상", "재현", "원인", "테스트", "실패 커밋")
 SCOPE_VALUES = ("함", "안 함", "질문")
 MAX_CONCLUSION = 5
@@ -56,34 +94,43 @@ TITLES = {
 EMPTY = {"", "없어요", "없음", "없습니다", "-", "—"}
 
 
-def slot_of(stage, key):
-    return next((s for s in SLOTS.get(stage, []) if s["key"] == key), None)
+def slots(stage, kind=None):
+    """The slots of one stage for a task of this type (`type` in the task JSON)."""
+    return TYPE_SLOTS.get(kind, {}).get(stage, SLOTS.get(stage, []))
+
+
+def slotted(stage, kind=None):
+    return stage in SLOTS or stage in TYPE_SLOTS.get(kind, {})
+
+
+def slot_of(stage, key, kind=None):
+    return next((s for s in slots(stage, kind) if s["key"] == key), None)
 
 
 def plain(html):
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", str(html or ""))).strip()
 
 
-def title_of(stage, block):
+def title_of(stage, block, kind=None):
     """The heading the page shows: the slot's own, a Phase's own, or '<problem> · <slot>'."""
-    s = slot_of(stage, block.get("slot"))
+    s = slot_of(stage, block.get("slot"), kind)
     if not s:
         return block.get("title", "")
-    if s["key"] in ("phase", "cases"):
+    if s["key"] in ("phase", "cases") or s.get("titled"):
         return block.get("title", "")
     if s.get("named"):
         return f"{block.get('name', '')} · {s['title']}"
     return s["title"]
 
 
-def columns_of(stage, block):
-    s = slot_of(stage, block.get("slot"))
+def columns_of(stage, block, kind=None):
+    s = slot_of(stage, block.get("slot"), kind)
     return list(s["columns"]) if s and s.get("columns") else list(block.get("columns") or [])
 
 
-def ordered(stage, blocks):
+def ordered(stage, blocks, kind=None):
     """Blocks in slot order; a problem's three slots stay together, in the order the problems appear."""
-    keys = [s["key"] for s in SLOTS.get(stage, [])]
+    keys = [s["key"] for s in slots(stage, kind)]
     names = []
     for b in blocks:
         if b.get("name") and b["name"] not in names:
@@ -94,19 +141,38 @@ def ordered(stage, blocks):
         k = b.get("slot")
         if k not in keys:
             return (len(keys) + 1, 0, i)
-        s = slot_of(stage, k)
+        s = slot_of(stage, k, kind)
         if s.get("named"):
-            first = min(keys.index(x["key"]) for x in SLOTS[stage] if x.get("named"))
+            first = min(keys.index(x["key"]) for x in slots(stage, kind) if x.get("named"))
             return (first, names.index(b["name"]) if b.get("name") in names else 0, keys.index(k), i)
         return (keys.index(k), 0, i)
 
     return [b for _, b in sorted(enumerate(blocks), key=rank)]
 
 
-def infer(stage, block):
+TYPE_TITLES = {
+    QA_TYPE: {
+        "plan": {"대상 머지": "targets", "근거로 읽은 것": "basis", "환경": "env", "빌드와 실행": "build"},
+        "verify": {"기능별 판정": "verdicts", "끝까지 확인하지 못한 시나리오": "open", "판정과 문제 구분": "legend",
+                   "출처와 판정 기준": "criteria", "테스트 환경": "env", "실기기가 필요한 시나리오": "devices"},
+    },
+}
+
+
+def infer(stage, block, kind=None):
     """The slot an earlier, free-titled block belongs to; "drop" for an empty placeholder; None when it
     needs a person's (or Claude's) look."""
     t = block.get("type")
+    if kind in TYPE_SLOTS and stage in TYPE_SLOTS[kind]:
+        if t == "part":
+            return "drop"
+        title = re.sub(r"^부록 [A-Z]\.\s*", "", str(block.get("title", "")).strip())
+        key = TYPE_TITLES[kind].get(stage, {}).get(title)
+        if not key and t == "table":
+            key = next((x["key"] for x in slots(stage, kind) if x.get("columns") and x.get("titled")
+                        and list(block.get("columns") or []) == x["columns"]), None)
+        s = slot_of(stage, key, kind) if key else None
+        return key if s and s["type"] == t else None
     if t == "checklist" and stage == "tasks" and re.fullmatch(r"P\d+", str(block.get("id", ""))):
         return "phase"
     if t == "cases" and stage == "grill":
@@ -125,6 +191,7 @@ def infer(stage, block):
 
 def validate(task):
     out = []
+    kind = task.get("type")
     stages = task.get("stages") or {}
     for key, st in stages.items():
         if not isinstance(st, dict) or is_plugin_key(key):
@@ -138,24 +205,27 @@ def validate(task):
                 out.append(("screen-ref", f"screen 결론 {i}", "화면 결론은 정한 SOT 행([[S5]])을 가리켜요 — 기획 결론과 겹치지 않게"))
             if key == "plan" and sot:
                 out.append(("plan-ref", f"plan 결론 {i}", "기획 결론이 SOT 행을 가리켜요 — 화면 결론에 두고, 기획 결론은 범위만 말해요"))
-        if key not in SLOTS:
+        if not slotted(key, kind):
             continue
+        keys = ", ".join(x["key"] for x in slots(key, kind))
         used = {}
         for n, b in enumerate(st.get("blocks") or [], 1):
             where = f"{key} 블록 {n} '{b.get('title') or b.get('name') or b.get('slot') or b.get('type')}'"
             k = b.get("slot")
             if not k:
-                guess = infer(key, b)
+                guess = infer(key, b, kind)
                 hint = f" — 아마 {guess}" if guess and guess != "drop" else (" — 빈 자리면 지워요" if guess == "drop" else "")
-                out.append(("no-slot", where, f"slot이 없어요 ({', '.join(s['key'] for s in SLOTS[key])} 중 하나){hint}"))
+                out.append(("no-slot", where, f"slot이 없어요 ({keys} 중 하나){hint}"))
                 continue
-            s = slot_of(key, k)
+            s = slot_of(key, k, kind)
             if not s:
-                out.append(("unknown-slot", where, f"없는 slot '{k}' — {', '.join(x['key'] for x in SLOTS[key])} 중 하나"))
+                out.append(("unknown-slot", where, f"없는 slot '{k}' — {keys} 중 하나"))
                 continue
             if b.get("type") != s["type"]:
                 out.append(("slot-type", where, f"slot '{k}'는 {s['type']} 블록이에요"))
                 continue
+            if s.get("titled") and not b.get("title"):
+                out.append(("no-title", where, f"slot '{k}'는 묶음마다 반복해요 — 블록마다 title(묶음 이름)을 적어요"))
             if s.get("named") and not b.get("name"):
                 out.append(("no-name", where, f"slot '{k}'에는 어떤 문제인지 name이 있어야 해요"))
             tag = (k, b.get("name")) if s.get("named") else k
@@ -172,10 +242,22 @@ def validate(task):
     return out
 
 
+TABLE_OPTIONS = ("widths", "minWidth", "groups", "rowIds", "verdicts")
+
+
+def first_line(cell):
+    return plain(re.split(r"<br\s*/?>", str(cell or ""), maxsplit=1)[0])
+
+
 def table(stage, s, b, where, out):
-    cols = s.get("columns") or []
-    if b.get("columns") and list(b["columns"]) != cols:
+    cols = s.get("columns") or list(b.get("columns") or [])
+    if s.get("columns") and b.get("columns") and list(b["columns"]) != cols:
         out.append(("columns", where, f"열은 slot이 정해요 — {' | '.join(cols)} (columns를 지우거나 맞춰요)"))
+    if not cols:
+        out.append(("columns", where, "이 slot은 열을 블록이 정해요 — columns를 적어요"))
+    own = [o for o in TABLE_OPTIONS if o in b]
+    if own:
+        out.append(("slot-option", where, f"{', '.join(own)}는 slot이 정해요 — 블록에서 지워요 (같은 칸의 표는 문서가 달라도 같은 모양)"))
     seen = set()
     for r, row in enumerate(b.get("rows") or [], 1):
         if len(row) != len(cols):
@@ -187,24 +269,34 @@ def table(stage, s, b, where, out):
         seen.add(first)
         if s["key"] == "scope" and plain(row[1]) not in SCOPE_VALUES:
             out.append(("scope-value", f"{where} {r}행", f"'이 작업' 칸은 {' / '.join(SCOPE_VALUES)} 중 하나"))
+        for c, allowed in (s.get("verdicts") or {}).items():
+            if first_line(row[c]) not in allowed:
+                out.append(("verdict-value", f"{where} {r}행", f"'{cols[c]}' 칸 첫 줄은 {' / '.join(allowed)} 중 하나예요 — 지금 '{first_line(row[c])}'"))
 
 
 def expand(task):
     """The task as the page reads it: each core stage's blocks in slot order, with the slot's title,
     sub line and columns filled in. The JSON on disk keeps only the slot key and the data."""
+    kind = task.get("type")
     for key, st in (task.get("stages") or {}).items():
-        if key not in SLOTS or not isinstance(st, dict) or not st.get("blocks"):
+        if not slotted(key, kind) or not isinstance(st, dict) or not st.get("blocks"):
             continue
-        out = []
-        for b in ordered(key, st["blocks"]):
-            s = slot_of(key, b.get("slot"))
+        out, part = [], None
+        for b in ordered(key, st["blocks"], kind):
+            s = slot_of(key, b.get("slot"), kind)
             if s:
                 b = dict(b)
-                b["title"] = title_of(key, b)
+                b["title"] = title_of(key, b, kind)
                 if s.get("sub") and not b.get("sub"):
                     b["sub"] = s["sub"]
                 if s.get("columns"):
                     b["columns"] = list(s["columns"])
+                for o in TABLE_OPTIONS:
+                    if o in s:
+                        b[o] = s[o]
+                if s.get("part") and s["part"] != part:
+                    out.append({"type": "part", "title": s["part"]})
+                part = s.get("part")
             out.append(b)
         st["blocks"] = out
     return task

@@ -1,4 +1,5 @@
 import json
+import re
 import os
 import shutil
 import subprocess
@@ -768,3 +769,213 @@ class DocsForTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TableRowLinkTest(unittest.TestCase):
+    """A table block with rowIds makes each row's first cell an ID that [[...]] can point at."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.fx = Fixture(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def blocks(self, *blocks):
+        t = json.loads(self.fx.task.read_text())
+        t["stages"]["tasks"] = {"status": "now", "summary": "s", "conclusion": ["[[IL-1]] 확인"], "blocks": list(blocks)}
+        self.fx.task.write_text(json.dumps(t, ensure_ascii=False))
+        flow(self.fx.root, "build", str(self.fx.docs))
+
+    def page(self):
+        return "".join(p.read_text() for p in (self.fx.docs / "d").rglob("*.html"))
+
+    def scenarios(self, *ids):
+        return {"type": "table", "title": "시나리오", "rowIds": True, "columns": ["ID", "화면", "결과"],
+                "rows": [[i, f"{i} 화면", "Pass"] for i in ids]}
+
+    def test_reference_to_a_table_row_passes_check_and_links_to_the_row(self):
+        self.blocks(self.scenarios("IL-1", "W2"), {"type": "text", "title": "문제", "html": "[[W2]] 참고"})
+        out = self.fx.check()
+        self.assertNotIn("가리키는 것이 없어요", out.stdout + out.stderr)
+        html = self.page()
+        self.assertIn('<tr id="IL-1">', html)
+        self.assertRegex(html, r'<a class="ref" data-raw="W2" href="[^"]*#W2">W2</a>')
+
+    def test_rows_stay_plain_without_row_ids(self):
+        table = self.scenarios("IL-1")
+        del table["rowIds"]
+        self.blocks(table)
+        self.assertIn("[[IL-1]]가 가리키는 것이 없어요", self.fx.check().stdout)
+        self.assertNotIn('<tr id="IL-1">', self.page())
+
+    def test_a_row_id_used_twice_is_reported(self):
+        self.blocks(self.scenarios("IL-1", "IL-1"))
+        self.assertIn("행 ID IL-1가 겹쳐요", self.fx.check().stdout)
+
+
+class PartBlockTest(unittest.TestCase):
+    """The group heading over several tables comes from the slot, so every document of a kind has the same
+    groups; a part block written by hand in a core stage is refused."""
+
+    def test_slot_draws_its_group_heading_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = Fixture(tmp)
+            t = json.loads(fx.task.read_text())
+            t["type"] = "통합 테스트"
+            row = ["GA-1", "Pass", "Pass", "주문 완료", "회원", "결제하기", "이벤트가 한 번 나감", "값: 정상", "값: 정상"]
+            t["stages"]["verify"] = {"status": "now", "summary": "s", "conclusion": ["c"], "blocks": [
+                {"slot": "scenarios", "type": "table", "title": "GA", "rows": [row]},
+                {"slot": "scenarios", "type": "table", "title": "IL", "rows": [["IL-1"] + row[1:]]}]}
+            fx.task.write_text(json.dumps(t, ensure_ascii=False))
+            flow(fx.root, "build", str(fx.docs))
+            html = "".join(p.read_text() for p in (fx.docs / "d").rglob("04-*.html"))
+            self.assertEqual(html.count('<h2 class="part">시나리오 및 결과</h2>'), 1)
+            self.assertIn('<span class="k done">Pass</span>', html)
+            self.assertIn('class="tbl-scroll"', html)
+            self.assertNotIn("slot", fx.check().stdout)
+
+    def test_hand_written_part_in_a_core_stage_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = Fixture(tmp)
+            t = json.loads(fx.task.read_text())
+            t["stages"]["tasks"]["blocks"].insert(0, {"type": "part", "title": "부록"})
+            fx.task.write_text(json.dumps(t, ensure_ascii=False))
+            self.assertIn("'부록': slot이 없어요", fx.check().stdout)
+
+
+class AttachSkipTypesTest(unittest.TestCase):
+    """An attachment with skipTypes is not asked for, checked or shown on tasks of those types."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.fx = Fixture(self.tmp.name)
+        self.fx.plan("done", [dict(item("P1-1", "src/a.ts"), done=True)])
+        home = Path(os.environ["FLOW_HOME"])
+        (home / "attach").mkdir(exist_ok=True)
+        (home / "attach" / "map.md").write_text("draw the map\n")
+
+    def tearDown(self):
+        for name in ("config.json", "attach/map.md"):
+            (Path(os.environ["FLOW_HOME"]) / name).unlink(missing_ok=True)
+        self.tmp.cleanup()
+
+    def config(self, skip):
+        (Path(os.environ["FLOW_HOME"]) / "config.json").write_text(json.dumps({"id": "me", "attach": [
+            {"stage": "tasks", "title": "여정 그림", "instructions": "attach/map.md", "fields": ["journeys"], "skipTypes": skip}]},
+            ensure_ascii=False))
+        flow(self.fx.root, "build", str(self.fx.docs))
+
+    def test_attachment_applies_to_other_types(self):
+        self.config(["통합 테스트"])
+        self.assertIn("붙인 값(여정 그림)이 없어요", self.fx.check().stdout)
+
+    def test_skipped_type_is_not_checked_or_shown(self):
+        self.config(["기능 수정"])
+        self.assertNotIn("여정 그림", self.fx.check().stdout)
+        page = (self.fx.docs / "d" / "t" / "03-tasks.html").read_text()
+        self.assertNotIn("여정 그림", page)
+
+
+class TableHeadingTest(unittest.TestCase):
+    """A table block's title carries its sub line, and a rowIds row's first cell links to the row itself."""
+
+    def test_sub_line_and_row_anchor(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = Fixture(tmp)
+            t = json.loads(fx.task.read_text())
+            t["stages"]["tasks"] = {"status": "now", "summary": "s", "conclusion": ["c"], "blocks": [
+                {"type": "table", "title": "IL", "sub": "입력 필드 자리수 제한", "rowIds": True,
+                 "columns": ["ID", "화면"], "rows": [["IL-1", "회원가입"]]}]}
+            fx.task.write_text(json.dumps(t, ensure_ascii=False))
+            flow(fx.root, "build", str(fx.docs))
+            html = (fx.docs / "d" / "t" / "03-tasks.html").read_text()
+            self.assertIn("<h2>IL<small>입력 필드 자리수 제한</small></h2>", html)
+            self.assertIn('<td><a class="rowid" href="#IL-1"><b>IL-1</b></a></td>', html)
+
+
+class BackrefTest(unittest.TestCase):
+    """A rowIds row lists, under its ID, every row or item in the task that points at it."""
+
+    def test_row_lists_what_points_at_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = Fixture(tmp)
+            t = json.loads(fx.task.read_text())
+            t["stages"]["tasks"] = {"status": "now", "summary": "s", "conclusion": ["c"], "blocks": [
+                {"type": "table", "title": "문제", "rowIds": True, "columns": ["ID", "문제"], "rows": [["W2", "중복 호출"]]},
+                {"type": "table", "title": "IL", "rowIds": True, "columns": ["ID", "결과"],
+                 "rows": [["IL-1", "문제 [[W2]]"], ["IL-2", "[[W2]]과 같음"], ["IL-3", "없음"]]},
+                {"type": "checklist", "title": "순서", "items": [{"id": "O1", "title": "[[W2]] 확인", "done": True}]}]}
+            fx.task.write_text(json.dumps(t, ensure_ascii=False))
+            flow(fx.root, "build", str(fx.docs))
+            html = (fx.docs / "d" / "t" / "03-tasks.html").read_text()
+            row = re.search(r'<tr id="W2">(.*?)</tr>', html, re.S).group(1)
+            self.assertIn('class="backrefs"', row)
+            self.assertIn('data-raw="IL-1"', row)
+            self.assertIn('data-raw="IL-2"', row)
+            self.assertNotIn('data-raw="IL-3"', row)
+            self.assertNotIn('data-raw="O1"', row)
+            self.assertNotIn('class="backrefs"', re.search(r'<tr id="IL-3">(.*?)</tr>', html, re.S).group(1))
+
+
+class TableWidthsTest(unittest.TestCase):
+    def test_widths_render_fixed_columns(self):
+        from render import open_table
+        html = open_table({"columns": ["ID", "문제"], "widths": [1, 3]})
+        self.assertIn('class="tbl cols cw-25-75"', html)
+        self.assertIn("col:nth-child(1){width:25%}", html)
+        self.assertIn("<colgroup><col><col></colgroup>", html)
+
+    def test_bad_widths_fall_back(self):
+        from render import open_table
+        self.assertEqual(open_table({"columns": ["ID", "문제"], "widths": [1]}), '<table class="tbl">')
+        self.assertEqual(open_table({"columns": ["ID"], "widths": [0]}), '<table class="tbl">')
+
+    def test_min_width_wraps_in_a_scroller(self):
+        from render import open_table, close_table
+        b = {"columns": ["ID", "문제"], "widths": [1, 3], "minWidth": 1600}
+        self.assertIn('<div class="tbl-scroll"><table class="tbl cols cw-25-75-m1600">', open_table(b))
+        self.assertIn("{min-width:1600px}", open_table(b))
+        self.assertEqual(close_table(b), "</table></div>")
+
+
+class TableGroupsTest(unittest.TestCase):
+    B = {"type": "table", "rowIds": True, "columns": ["ID", "iOS", "Android", "화면", "iOS", "Android"],
+         "groups": [{"title": "결과", "from": 1, "span": 2}, {"title": "플랫폼", "from": 4, "span": 2}],
+         "rows": [["GA-1", "Pass", "Fail", "메뉴 목록", "담김", "안 담김"]]}
+
+    def test_two_header_rows(self):
+        from render import table_head
+        head = table_head(self.B)
+        self.assertIn('<th rowspan="2">ID</th><th colspan="2" class="grp">결과</th>', head)
+        self.assertIn('<tr class="sub"><th>iOS</th><th>Android</th><th>iOS</th><th>Android</th></tr>', head)
+
+    def test_preview_names_grouped_columns(self):
+        from model import table_rows
+        (rid, node), = table_rows(self.B)
+        self.assertEqual(node["title"], "메뉴 목록")
+        self.assertIn(["결과 iOS", "Pass"], node["rows"])
+        self.assertIn(["플랫폼 Android", "안 담김"], node["rows"])
+
+    def test_overlapping_groups_are_ignored(self):
+        from model import column_groups
+        bad = dict(self.B, groups=[{"title": "a", "from": 1, "span": 2}, {"title": "b", "from": 2, "span": 2}])
+        self.assertEqual(column_groups(bad), [])
+
+
+class SearchIndexTest(unittest.TestCase):
+    def test_rows_and_badges_are_indexed(self):
+        from render import search_badges, search_text
+        self.assertEqual(search_text("A<br>B [[W2]] <code>x</code>"), "A B W2 x")
+        self.assertEqual(search_badges('<span class="k done">Pass 3/13</span> <span class="k out">확인 필요</span>'), ["Pass", "확인 필요"])
+        self.assertEqual(search_badges(["GA-1", '<span class="k v-fail">Fail</span>']), ["Fail"])
+        self.assertEqual(search_text([["시나리오", "[[BS-2]]"]]), "시나리오 BS-2")
+
+
+class FileLinkTest(unittest.TestCase):
+    def test_markdown_links_open_files(self):
+        from render import md_links, safe_html
+        out = md_links(safe_html("영상 [a.mp4](file:///tmp/a.mp4) [[W2]] [x](javascript:alert(1))"))
+        self.assertIn('<a class="file" href="file:///tmp/a.mp4" target="_blank" rel="noopener">a.mp4</a>', out)
+        self.assertIn("[[W2]]", out)
+        self.assertNotIn('href="javascript', out)

@@ -191,5 +191,66 @@ class PageTest(unittest.TestCase):
         self.assertIn("범위 정리", r.stdout)
 
 
+def qa():
+    """An integration test (통합 테스트) task: its plan and verify fill the type's own slots."""
+    row = ["GA-1", "Pass", "Fail", "주문 완료", "회원", "결제하기", "이벤트가 한 번 나감", "값: 정상", "값: 빠짐"]
+    return {
+        "id": "v1", "title": "v1 QA", "type": "통합 테스트",
+        "stages": {
+            "plan": {"status": "done", "summary": "커밋 1개", "conclusion": ["대상은 커밋 1개예요."], "blocks": [
+                {"slot": "targets", "type": "table", "rows": [["abc1234", "#1", "-", "GA 이벤트", "GA", "1"]]}]},
+            "verify": {"status": "done", "summary": "시나리오 2개", "conclusion": ["Fail 1건이에요 [[B1]]."], "blocks": [
+                {"slot": "scenarios", "type": "table", "title": "GA", "rows": [row]},
+                {"slot": "findings", "type": "table", "rows": [["B1", "값이 빠짐", "결제하기", "[[GA-1]]", "결함<br>Android Fail"]]},
+                {"slot": "scenarios", "type": "table", "title": "IL", "rows": [["IL-1"] + row[1:2] * 2 + row[3:]]},
+                {"slot": "verdicts", "type": "table", "rows": [["GA", "GA 이벤트", "1", "Pass 1/1", "Fail 1/1"]]}]},
+        },
+    }
+
+
+class TypeSlotTest(unittest.TestCase):
+    def test_integration_test_fills_its_own_slots(self):
+        self.assertEqual(schema.validate(qa()), [])
+
+    def test_feature_slots_do_not_apply_to_it(self):
+        t = qa()
+        t["stages"]["verify"]["blocks"].append({"slot": "states", "type": "checklist", "items": []})
+        self.assertIn("unknown-slot", kinds(t))
+
+    def test_verdict_outside_the_list_fails(self):
+        t = qa()
+        t["stages"]["verify"]["blocks"][0]["rows"][0][1] = "OK"
+        self.assertIn("verdict-value", kinds(t))
+
+    def test_finding_kind_outside_the_list_fails(self):
+        t = qa()
+        t["stages"]["verify"]["blocks"][1]["rows"][0][4] = "버그"
+        self.assertIn("verdict-value", kinds(t))
+
+    def test_table_options_belong_to_the_slot(self):
+        t = qa()
+        t["stages"]["verify"]["blocks"][0]["widths"] = [1] * 9
+        self.assertIn("slot-option", kinds(t))
+
+    def test_repeated_slot_needs_its_group_title(self):
+        t = qa()
+        del t["stages"]["verify"]["blocks"][0]["title"]
+        self.assertIn("no-title", kinds(t))
+
+    def test_expand_draws_each_part_once_in_slot_order(self):
+        blocks = schema.expand(qa())["stages"]["verify"]["blocks"]
+        heads = [(b["type"], b.get("title")) for b in blocks]
+        self.assertEqual(heads, [("part", "결과"), ("table", "기능별 판정"), ("part", "문제"), ("table", "발견한 문제"),
+                                 ("part", "시나리오 및 결과"), ("table", "GA"), ("table", "IL")])
+        self.assertEqual(blocks[5]["minWidth"], 1700)
+        self.assertTrue(blocks[3]["rowIds"])
+
+    def test_old_titles_map_to_the_type_slots(self):
+        for title, key in (("부록 A. 테스트 환경", "env"), ("기능별 판정", "verdicts"), ("결과", "drop")):
+            kind = "part" if key == "drop" else "table"
+            self.assertEqual(schema.infer("verify", {"type": kind, "title": title}, "통합 테스트"), key)
+        self.assertEqual(schema.infer("verify", {"type": "table", "title": "GA", "columns": schema.QA_RESULT}, "통합 테스트"), "scenarios")
+
+
 if __name__ == "__main__":
     unittest.main()

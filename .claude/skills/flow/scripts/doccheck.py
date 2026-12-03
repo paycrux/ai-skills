@@ -15,6 +15,9 @@ TILDE = re.compile(r"\d\s*~\s*\d")
 ROT = re.compile(r"(?<![\w\[])(?:문제|목표)\s*\d+(?!\d|\s*[개건번])|\bPhase\s*\d+(?!\d|\s*개)")
 DATE_LEAD = re.compile(r"^\s*\d{4}-\d{2}-\d{2}")
 BLOCK_ID = re.compile(r"^([PDVBC]\d+)(?:-[A-Za-z0-9]+)?$")
+NESTED = re.compile(r"<(table|small|h[1-6])\b", re.I)
+SENTENCE_END = re.compile(r"(?:다|요|음|함|됨|임)\.(?=\s|$)|[.!?](?=\s)")
+LABEL = re.compile(r"^\s*([^:<>]{1,20}):\s")
 SIMILAR = 0.6
 MIN_CHARS = 12
 
@@ -146,12 +149,14 @@ def exclusive(task, out):
                     out.append(("quote-split", name, f"출처 '{s}'가 떨어진 두 묶음으로 나와요 — 같은 출처는 한 묶음으로 모아요"))
             if b.get("type") == "table":
                 sig = tuple(b.get("columns") or [])
+                # A slot that repeats per group (one scenario table per feature) shares its columns by design.
                 if b.get("name"):
                     pass
-                elif sig in cols:
-                    out.append(("same-columns", name, f"'{cols[sig]}'와 열이 같아요 — 같은 분류면 한 표로 합치고, 첫 열로 나눠요"))
-                else:
-                    cols[sig] = b.get("title", "")
+                elif sig in cols and not (b.get("slot") and cols[sig][1] == b.get("slot")):
+                    out.append(("same-columns", name, f"'{cols[sig][0]}'와 열이 같아요 — 같은 분류면 한 표로 합치고, 첫 열로 나눠요"))
+                elif sig not in cols:
+                    cols[sig] = (b.get("title", ""), b.get("slot"))
+                cell_rules(name, b, out)
                 for r, row in enumerate(b.get("rows") or [], 1):
                     for c in row[1:]:
                         if bare_identifier(c):
@@ -169,6 +174,26 @@ def exclusive(task, out):
             continue
         if min(len(a), len(b)) >= MIN_CHARS and dice(a, b) >= SIMILAR:
             out.append(("duplicate", wb, f"'{wa}'와 같은 말이에요 — 한 곳에만 쓰고 다른 곳은 [[ID]]로 가리켜요"))
+
+
+def cell_rules(name, b, out):
+    """No hierarchy inside a cell (a small grey label, a table, a heading), no column name repeated as a
+    label inside its own cell, no prose: a cell is one fact per line."""
+    cols = [str(c) for c in b.get("columns") or []]
+    for r, row in enumerate(b.get("rows") or [], 1):
+        for i, c in enumerate(row):
+            text = str(c or "")
+            col = cols[i] if i < len(cols) else ""
+            if NESTED.search(text):
+                out.append(("cell-nest", f"{name} {r}행 {col}", "칸 안에 표 · 작은 글씨 · 제목이 있어요 — 칸 안에 위계를 만들지 않고 \"라벨: 값\" 평문 줄로 써요"))
+            for line in re.split(r"<br\s*/?>|<li>", text):
+                p = plain(REF.sub(lambda m: m.group(1), line))
+                m = LABEL.match(p)
+                if col and m and m.group(1).strip() == col:
+                    out.append(("cell-label", f"{name} {r}행 {col}", f"칸 안에서 열 이름 '{col}'을 라벨로 되풀이해요 — 라벨을 지워요"))
+                if len(SENTENCE_END.findall(p)) >= 3:
+                    out.append(("cell-prose", f"{name} {r}행 {col}", "한 줄에 문장 세 개 이상을 이었어요 — 한 줄에 사실 하나로 나눠요"))
+                    break
 
 
 def exhaustive(task, out):

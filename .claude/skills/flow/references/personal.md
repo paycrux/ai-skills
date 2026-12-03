@@ -47,7 +47,8 @@ Core stages, in order: `plan` · `screen` · `grill` · `tasks` · `verify` · `
     "title": "성능 측정",
     "instructions": "attach/verify-perf.md",   // what Claude also does in that stage — required
     "fields": ["score", "lcp"],                // values to collect into stages.verify.ext.hyunsu
-    "check": "node scripts/lighthouse-gate.mjs" // optional; must exit 0 once the stage is done
+    "check": "node scripts/lighthouse-gate.mjs", // optional; must exit 0 once the stage is done
+    "skipTypes": ["통합 테스트"]              // optional; task types this attachment does not fit — not asked, checked or shown
   }],
   "commands": [{                      // features of the person's own
     "name": "obsidian",

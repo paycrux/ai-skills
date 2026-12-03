@@ -113,11 +113,13 @@ page · reading for tokens · legacy documents · earlier versions
   slot (one axis, no row twice, nothing left out), and write the sentences last. `check` fails on a
   block outside the form. Own stages stay free-form.
 - Block types: `text` (`html`, `"style": "bridge"` for a tinted connecting note), `quote` (`items`),
-  `table` (`columns`, `rows`), `checklist` (`id`, `title`, `items`), `cases` (`id`, `columns`,
+  `table` (`columns`, `rows`; `"rowIds": true` makes each first cell — `IL-1`, `W2` — an ID that
+  `[[IL-1]]` links to, with a hover preview of the row; `"widths": [0.5, 4, 3, 0.5, 2]` fixes the column ratio, one positive number per column, so sibling tables line up), `checklist` (`id`, `title`, `items`), `cases` (`id`, `columns`,
   `rows` with drawn UI — see `questions.md` § Draw the cases first), `diagram` (`src` — an Archify
   page under the domain's `diagrams/`, `height` in px; shown in place, `check` fails when the file
   is missing — see SKILL.md § Step 1), `routes` (the task route map, written by `flow.py routes` —
-see sot-map.md). Any block takes `sub` for a
+see sot-map.md), `part` (`title` only — a full-width divider; the blocks after it, up to the next
+  `part`, are its children: use it to group results, findings, scenarios, appendix). Any block takes `sub` for a
   small line under its title. The `grill` stage may carry `blocks` too; they render above the rounds.
 - Anything that compares or classifies — PRD vs Figma, frame kinds, before vs after — is a `table`,
   never a `text` block of `라벨: …<br>` lines. The first column is the row's name; `“…”` in a cell

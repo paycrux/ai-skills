@@ -20,7 +20,7 @@ import model
 CONFIG = "flow.config.json"
 PERSONAL_KEYS = {"id", "labels", "custom", "attach", "commands", "style"}
 CUSTOM_KEYS = {"key", "title", "after", "instructions", "check"}
-ATTACH_KEYS = {"stage", "title", "instructions", "fields", "check"}
+ATTACH_KEYS = {"stage", "title", "instructions", "fields", "check", "skipTypes"}
 COMMAND_KEYS = {"name", "title", "run", "on"}
 COMMAND_ON = ("ask", "build")
 # Names flow itself writes inside ext.<id>, so an attachment cannot collect a field under them.
@@ -162,6 +162,10 @@ def _attach(raw, pid, folder, problems):
             fields = []
         if set(fields) & EXT_RESERVED:
             problems.append(f"attach {stage}: {' · '.join(sorted(EXT_RESERVED))}는 flow가 쓰는 이름이라 fields에 못 써요")
+        skip = a.get("skipTypes") or []
+        if not isinstance(skip, list) or not all(isinstance(x, str) and x for x in skip):
+            problems.append(f"attach {stage}: skipTypes는 건너뛸 작업 종류(type) 이름의 목록이에요")
+            skip = []
         ins = a.get("instructions")
         if not ins:
             problems.append(f"attach {stage}: instructions(이 단계에서 Claude가 더 할 일)가 없어요")
@@ -169,8 +173,13 @@ def _attach(raw, pid, folder, problems):
             problems.append(f"attach {stage}: instructions 파일이 없어요 ({folder / ins})")
         out.append({"stage": stage, "plugin": pid, "title": str(a.get("title") or stage),
                     "instructions": str(folder / ins) if ins else "", "fields": fields,
-                    "check": a.get("check") or "", "dir": str(folder)})
+                    "check": a.get("check") or "", "dir": str(folder), "skipTypes": skip})
     return out
+
+
+def attach_for(task, attach):
+    """The attachments that apply to this task — skipTypes drops one for the task types it does not fit."""
+    return [a for a in attach if task.get("type") not in a.get("skipTypes", [])]
 
 
 def _commands(raw, folder, problems):
