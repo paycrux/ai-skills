@@ -843,6 +843,65 @@ class ItemHierarchyTest(unittest.TestCase):
             self.assertIn('<main class="page grill"', (fx.docs / "d" / "t" / "02-grill.html").read_text())
 
 
+class QuestionCardTest(unittest.TestCase):
+    """A decided question reads: title, the reason it is asked as a plain line, the decisions as a list,
+    the person's reason as 의도, then where it was applied."""
+
+    def page(self, decision):
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = Fixture(tmp)
+            t = json.loads(fx.task.read_text())
+            t["stages"]["grill"] = {"rounds": [{"id": "R1", "questions": [
+                {"id": "Q1", "title": "Q", "intent": "왜 묻는지 한 줄", "recommended": "a",
+                 "options": [{"value": "a", "label": "A"}, {"value": "b", "label": "B"}],
+                 "answer": {"choice": "a", "why": ""}, "decision": decision, "appliedTo": "P1-1",
+                 "reason": {"text": "화면을 떠나지 않게", "by": "recommended"}}]}]}
+            fx.task.write_text(json.dumps(t, ensure_ascii=False))
+            flow(fx.root, "build", str(fx.docs))
+            html = (fx.docs / "d" / "t" / "02-grill.html").read_text().replace("\n", "")
+            return html[html.index('id="R1-Q1"'):]
+
+    def test_intent_line_sits_under_the_title_without_a_label(self):
+        card = self.page(["A로 해요"])
+        self.assertNotIn("왜 묻나요", card)
+        self.assertRegex(card, r'</div><p class="q-why">왜 묻는지 한 줄</p>')
+
+    def test_decisions_are_a_list_and_reason_is_intent(self):
+        card = self.page(["A로 해요", "B는 안 해요"])
+        self.assertIn('<ul class="decided"><li>A로 해요</li><li>B는 안 해요</li></ul>', card)
+        self.assertIn("<dt>의도</dt>", card)
+        self.assertNotIn("<dt>고른 이유</dt>", card)
+        self.assertIn("<dt>반영한 곳</dt>", card)
+
+    def test_a_decision_written_as_sentences_is_listed_per_sentence(self):
+        card = self.page("A로 해요. B는 안 해요.")
+        self.assertIn('<ul class="decided"><li>A로 해요.</li><li>B는 안 해요.</li></ul>', card)
+
+
+class DonePageTest(unittest.TestCase):
+    """The done page is the PR: its sections and the implemented screens as images. The D checklist and
+    attachments fold into one closed section at the bottom."""
+
+    def test_done_page_mirrors_the_pr(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = Fixture(tmp)
+            t = json.loads(fx.task.read_text())
+            img = "https://github.com/user-attachments/assets/0f1e2d3c"
+            t["stages"]["done"] = {"status": "done", "summary": "PR #1", "conclusion": ["PR #1을 열었어요."], "blocks": [
+                {"slot": "pr", "type": "checklist", "items": [{"id": "D1", "title": "SOT 근거", "done": True}]},
+                {"slot": "screens", "type": "table", "rows": [["맨 위 캔버스", "-", img]]},
+                {"slot": "notes", "type": "text", "html": "<ul><li>새 세션 id는 돌려받지 못해요</li></ul>"},
+                {"slot": "changes", "type": "text", "title": "시아 버튼", "html": "<ul><li>귀퉁이에 붙어요</li></ul>"}]}
+            fx.task.write_text(json.dumps(t, ensure_ascii=False))
+            flow(fx.root, "build", str(fx.docs))
+            self.assertNotIn("slot", fx.check().stdout)
+            html = (fx.docs / "d" / "t" / "05-done.html").read_text().replace("\n", "")
+            order = [html.index(x) for x in ('<h2 class="part">구현사항</h2>', "<h2>시아 버튼</h2>", "<h2>특이사항</h2>",
+                                             "<h2>구현 화면</h2>", '<details class="gate">', "SOT 근거")]
+            self.assertEqual(order, sorted(order))
+            self.assertIn(f'<img src="{img}"', html)
+
+
 class PartBlockTest(unittest.TestCase):
     """The group heading over several tables comes from the slot, so every document of a kind has the same
     groups; a part block written by hand in a core stage is refused."""

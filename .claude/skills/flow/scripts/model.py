@@ -35,6 +35,17 @@ PAGE_OF = {k: page for page, _, _, keys in CORE_PAGES for k in keys}
 CUSTOM = {}
 
 
+
+def decision_lines(value):
+    """A question's decision as a list of decided points: written as a list, or split per sentence."""
+    if isinstance(value, list):
+        return [str(x).strip() for x in value if str(x).strip()]
+    return [x for x in re.split(r"(?<=[.!?])\s+(?=\S)", str(value or "").strip()) if x]
+
+
+def decision_text(value):
+    return " ".join(decision_lines(value))
+
 def apply_workflow(custom=(), labels=None):
     """Rebuild the live catalog. custom: [{"key", "title", "after"}] in plugin order."""
     labels = labels or {}

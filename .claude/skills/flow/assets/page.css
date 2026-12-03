@@ -197,6 +197,19 @@ tr.ask td { background: color-mix(in srgb, var(--accent) 6%, transparent); }
 .qf.why > dd { color: var(--fg); }
 .qf.decision > dt:first-child { color: var(--st-done); }
 .qf .applied { font-size: var(--t-s); color: var(--muted); }
+/* why the question is asked: a plain line right under its title */
+.q-why { margin: 0; font-size: var(--t-b); line-height: var(--l-b); max-width: 46em; }
+/* decided points as a list, one point a line */
+.decided { margin: 0; padding-left: 1.1em; }
+.decided li + li { margin-top: calc(var(--b) / 2); }
+/* 05: the D checklist and attachments fold into one closed section under the PR */
+details.gate { grid-column: 1 / 13; margin-top: calc(var(--lh) * 3); }
+details.gate > summary { cursor: pointer; font-size: var(--t-s); line-height: var(--l-s); font-weight: 600; color: var(--muted); }
+details.gate[open] > summary { margin-bottom: var(--lh); }
+details.gate > .check { margin-top: 0; }
+/* a screen capture in a table cell (05 구현 화면): full cell width, image edge only */
+.page td a.shot { display: block; }
+.page td a.shot img { display: block; width: 100%; height: auto; border-radius: 6px; box-shadow: 0 0 0 1px var(--hair); }
 .q .rec-line, .sq .rec-line { font-size: 15px; margin-top: var(--b); }
 .q .rec-line b, .sq .rec-line b { color: var(--accent); margin-right: var(--b); }
 .q .opts { display: flex; gap: var(--b); flex-wrap: wrap; margin: calc(var(--b) * 2) 0 var(--b); }

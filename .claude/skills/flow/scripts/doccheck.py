@@ -7,7 +7,7 @@ and notes for a finished one (`--strict` fails on those too)."""
 import itertools
 import re
 
-from model import QA_TYPE, REF
+from model import QA_TYPE, REF, decision_lines, decision_text
 
 FILLER = ("전반적으로", "등을 개선", "안정성 향상", "가독성 향상", "코드 정리", "리팩터링 진행", "로직 수정", "기능 보완")
 EMPTY = {"", "없어요", "없음", "없습니다", "해당 없음", "-", "—", "–"}
@@ -87,8 +87,10 @@ def prose_units(task):
         for r in st.get("rounds") or []:
             for q in r.get("questions") or []:
                 tag = f"{r.get('id')}-{q.get('id')}"
-                for field in ("title", "intent", "decision", "recommendation", "body"):
+                for field in ("title", "intent", "recommendation", "body"):
                     yield f"{tag} {field}", q.get(field, "")
+                for n, line in enumerate(decision_lines(q.get("decision"))):
+                    yield f"{tag} decision{'' if not n else f' {n + 1}'}", line
                 applied = q.get("appliedTo") or []
                 yield f"{tag} 반영한 곳", " ".join(applied) if isinstance(applied, list) else applied
                 rs = q.get("reason") or {}
@@ -118,7 +120,7 @@ def statement_units(task):
         for r in st.get("rounds") or []:
             for q in r.get("questions") or []:
                 if q.get("decision"):
-                    yield f"{r.get('id')}-{q.get('id')} 결정", q["decision"], None
+                    yield f"{r.get('id')}-{q.get('id')} 결정", decision_text(q["decision"]), None
 
 
 def writing(task, out):

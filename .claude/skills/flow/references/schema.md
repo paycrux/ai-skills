@@ -40,8 +40,12 @@ A slot not marked *repeat* holds one block: add rows to it instead of opening a 
 | `tasks` | `phase` | checklist, repeat | its own `title` (`Phase 2 · 화면`) | `id: P<n>`, `items` | One Phase |
 | `verify` | `states` | checklist | 화면 밖 상태 확인 | `items` | |
 | `verify` | `bugs` | checklist | 버그 | `items` | |
-| `done` | `pr` | checklist | PR 전 | D1–D5 | |
+| `done` | `changes` | text, repeat | group 구현사항, each block's own `title` (optional) | `html`: a `<ul>` | The PR's 구현사항, one block per PR subsection, the same lines as the PR |
+| `done` | `notes` | text | 특이사항 | `html`: a `<ul>` | The PR's 특이사항 |
+| `done` | `review` | text | 핵심 리뷰 포인트 | `html`: a `<ul>` | The PR's 핵심 리뷰 포인트 |
+| `done` | `screens` | table | 구현 화면 | 화면 · 전 · 후 | 전 / 후 hold the image URLs uploaded to the PR (`https://github.com/user-attachments/assets/…`) or a file path; the page shows the images. `-` where there is no image |
 | `done` | `requests` | table | 서버 · 기획에 요청할 것 | 받는 쪽 · 요청 · 근거 | Only when there is a request — no block means none |
+| `done` | `pr` | checklist | 완료 점검 | D1–D5 | The gate; the page folds it and the attachments into one closed section at the bottom |
 | `release` | `deploy` | checklist | 배포 | L1–L3 | |
 
 Checklist item `rows` take labels only from: `의도` · `결정` · `파일` · `SOT` · `재사용` · `패턴` · `테스트` ·

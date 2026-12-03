@@ -44,9 +44,15 @@ SLOTS = {
         {"key": "states", "type": "checklist", "title": "화면 밖 상태 확인"},
         {"key": "bugs", "type": "checklist", "title": "버그"},
     ],
+    # 05 is the PR as it was opened: its sections, then the implemented screens (GitHub attachment URLs, so the
+    # images show here too). The D checklist is the gate and folds into a closed section at the bottom.
     "done": [
-        {"key": "pr", "type": "checklist", "title": "PR 전"},
+        {"key": "changes", "type": "text", "part": "구현사항", "title": "", "repeat": True, "titled": "optional"},
+        {"key": "notes", "type": "text", "title": "특이사항"},
+        {"key": "review", "type": "text", "title": "핵심 리뷰 포인트"},
+        {"key": "screens", "type": "table", "title": "구현 화면", "columns": ["화면", "전", "후"], "widths": [1, 3, 3], "images": [1, 2]},
         {"key": "requests", "type": "table", "title": "서버 · 기획에 요청할 것", "columns": ["받는 쪽", "요청", "근거"]},
+        {"key": "pr", "type": "checklist", "title": "완료 점검", "gate": True},
     ],
     "release": [
         {"key": "deploy", "type": "checklist", "title": "배포"},
@@ -240,7 +246,7 @@ def validate(task):
             if b.get("type") != s["type"]:
                 out.append(("slot-type", where, f"slot '{k}'는 {s['type']} 블록이에요"))
                 continue
-            if s.get("titled") and not b.get("title"):
+            if s.get("titled") is True and not b.get("title"):
                 out.append(("no-title", where, f"slot '{k}'는 묶음마다 반복해요 — 블록마다 title(묶음 이름)을 적어요"))
             if s.get("named") and not b.get("name"):
                 out.append(("no-name", where, f"slot '{k}'는 묶음(문제, 확인 방법)마다 반복해요 — 블록마다 name을 적어요"))
@@ -258,7 +264,7 @@ def validate(task):
     return out
 
 
-TABLE_OPTIONS = ("widths", "minWidth", "groups", "rowIds", "verdicts", "code", "minor")
+TABLE_OPTIONS = ("widths", "minWidth", "groups", "rowIds", "verdicts", "code", "minor", "images")
 
 
 def first_line(cell):

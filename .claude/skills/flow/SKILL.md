@@ -104,7 +104,7 @@ Then create the task with only the stages it needs; add more the moment a need a
 |---|---|---|
 | One file, one obvious decision (a copy fix, a constant) | — | Yes. Say so and do it directly |
 | A change that does not touch what a screen gets from the server — style, copy, logic, a bug | `tasks` | |
-| A release QA run over the PRs merged since the last release (`--type 통합 테스트`) | `plan,grill,verify` | |
+| A release QA run over the PRs merged since the last release (`--type 통합 테스트`) — collect the data straight into the slots `references/schema.md` § Slots by task type lists (the v1.0.102 form), never into a shape of your own | `plan,grill,verify` | |
 | A screen that draws server data is built or changes what it shows | `plan,screen,tasks` | |
 
 Whatever the row, add `plan` when a PRD (기획서) section covers the task — a failure branch, a policy,
@@ -323,6 +323,12 @@ order — each item is ticked only when it actually happened:
   still shows the draft before creating anything. Add the PR URL it returns to the task's `links`
   and tick D5. On no, tick D5 and say "PR 없음" in the stage conclusion. Never run `gh pr create`
   from this skill.
+- The 05 page is the PR as opened. Copy the PR body into the stage: 구현사항 → `changes` (one block
+  per PR subsection), 특이사항 → `notes`, 핵심 리뷰 포인트 → `review`, each the same lines as the PR.
+  Implementation screens are uploaded to the PR the way `git-pr` attaches media, and their GitHub
+  image URLs written into `screens` (화면 · 전 · 후), so this page shows the same images.
+  The conclusion is the PR link and title, then what is left for a person. The D checklist stays as
+  the gate below them.
 - Set `done` to `done` with its conclusion. Only now is the task finished — every stage done and
   D1–D5 ticked; a merge is not waited for. In the same turn run `flow.py prune <task.json>`: the
   question rounds keep only title, intent, decision and reason, checklist items only their `결정`,

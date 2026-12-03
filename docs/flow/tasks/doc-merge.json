@@ -1175,6 +1175,44 @@
               ]
             },
             {
+              "id": "P5-7",
+              "title": "질문 카드를 제목 아래 한 줄 · 결정 리스트 · 의도 · 반영한 곳 순서로 그림",
+              "done": true,
+              "rows": [
+                [
+                  "의도",
+                  "왜 묻는지와 무엇을 정했는지를 라벨 없이 바로 읽고, 결정을 항목별로 훑게"
+                ],
+                [
+                  "결정",
+                  "왜 묻나요 라벨은 빼고 제목 아래 붙임, 결정은 리스트, 고른 이유는 의도로 이름만 바꿈 (사람 요청)"
+                ],
+                [
+                  "파일",
+                  "렌더러 <code>.claude/skills/flow/scripts/render.py</code>, 결정 나누기 <code>.claude/skills/flow/scripts/model.py</code>, 테스트 <code>.claude/skills/flow/scripts/test_check_files.py</code>"
+                ]
+              ]
+            },
+            {
+              "id": "P5-8",
+              "title": "05 완료 페이지를 연 PR 그대로 — 구현사항 · 특이사항 · 구현 화면 이미지",
+              "done": true,
+              "rows": [
+                [
+                  "의도",
+                  "완료 페이지만 봐도 PR에 무엇이 들어갔고 화면이 어떻게 바뀌었는지 알게"
+                ],
+                [
+                  "결정",
+                  "구현 화면은 PR에 올린 GitHub 이미지 주소로 보여 주고, D1–D5 점검은 아래 접힌 완료 점검으로 옮김 (사람 추천안)"
+                ],
+                [
+                  "파일",
+                  "서식 정의 <code>.claude/skills/flow/scripts/schema.py</code>, 렌더러 <code>.claude/skills/flow/scripts/render.py</code>, 스타일 <code>.claude/skills/flow/assets/page.css</code>"
+                ]
+              ]
+            },
+            {
               "id": "P5-V",
               "title": "검증: 두 문서 사본을 병합 전후로 렌더해 1440px과 375px 스크린샷을 나란히 비교 — browse 스크린샷, sia-canvas 사본과 QA 문서 사본",
               "rows": [

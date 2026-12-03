@@ -8,7 +8,7 @@ from pathlib import Path
 import feature as feat
 import schema
 import workflow
-from model import (column_groups, column_labels as model_labels, local_row, row_id, CORE_PAGES, DEFAULT_OPTIONS, checklist_count, ITEM_ID, KIND, PAGES, REASON_BY, REF, STAGE_TITLE, STATE_LABEL, UNSURE, domains_of,
+from model import (decision_lines, decision_text, column_groups, column_labels as model_labels, local_row, row_id, CORE_PAGES, DEFAULT_OPTIONS, checklist_count, ITEM_ID, KIND, PAGES, REASON_BY, REF, STAGE_TITLE, STATE_LABEL, UNSURE, domains_of,
                    frame_boxes, git, grill_state, page_file, page_state, parse_ref, place, plain, read_json, stage_state,
                    task_files, task_items, task_pages, task_state, unconfirmed, walk_refs)
 
@@ -83,6 +83,10 @@ _MD_LINK = re.compile(r"(?<!\[)\[([^\[\]]+)\]\(((?:https?|file|mailto):[^)\s]+)\
 def md_links(text):
     """[label](url) in already-escaped text → a link that opens in a new tab; web, mail and file URLs only."""
     return _MD_LINK.sub(lambda m: f'<a class="file" href="{m.group(2)}" target="_blank" rel="noopener">{m.group(1)}</a>', text)
+
+
+# A screen capture cell: a GitHub attachment URL or an image file (web or relative path).
+IMAGE = re.compile(r"^(?:https://github\.com/user-attachments/assets/\S+|\S+\.(?:png|jpe?g|gif|webp))$", re.I)
 
 
 def safe_url(url):
@@ -264,7 +268,7 @@ class Ctx:
             prev = {"where": where, "title": f"{item} · {node.get('from', '')}",
                     "body": " · ".join(esc(plain(q.get("title", ""))) for q in node.get("questions", []))}
         elif "recommendation" in node or "said" in node:
-            prev = {"where": where, "title": f"{item} {node.get('title', '')}", "body": node.get("decision") or "답을 기다려요"}
+            prev = {"where": where, "title": f"{item} {node.get('title', '')}", "body": decision_text(node.get("decision")) or "답을 기다려요"}
         elif "cells" in node:
             first = node["cells"][0] if node["cells"] else ""
             first = first.get("text", "") if isinstance(first, dict) else first
@@ -647,6 +651,9 @@ def blocks(ctx, stage, after=None):
                 cells = []
                 for i, c in enumerate(r):
                     cell = copy_marks(ctx.rich(verdict_badge(c, (b.get("verdicts") or {}).get(i))))
+                    if i in (b.get("images") or []) and IMAGE.match(str(c or "").strip()):
+                        u = esc(safe_url(str(c).strip()))
+                        cell = f'<a class="shot" href="{u}" target="_blank" rel="noopener"><img src="{u}" alt="{esc(plain(r[0]))} 화면" loading="lazy"></a>'
                     if i == 0:
                         cell = f'<a class="rowid" href="#{esc(rid)}"><b>{cell}</b></a>' if rid else f"<b>{cell}</b>"
                         back = [x for x in back_map.get(rid, []) if ctx.resolve(x)[0]] if rid else []
@@ -1218,7 +1225,7 @@ def question_card(ctx, r, q):
     ctxl = "".join(f'<li><b>{esc(k)}</b><span>{copy_marks(ctx.rich(v))}</span></li>' for k, v in q.get("context", []))
     ctxl = f'<ul class="q-ctx">{ctxl}</ul>' if ctxl and not ctx.site.hidden("field", "context") else ""
     said = f'<div class="said">{ctx.rich(q["said"])}</div>' if q.get("said") and not ctx.site.hidden("field", "said") else ""
-    intent = f'<dl class="qf why"><dt>왜 묻나요</dt><dd>{ctx.rich(q["intent"])}</dd></dl>' if q.get("intent") else ""
+    intent = f'<p class="q-why">{ctx.rich(q["intent"])}</p>' if q.get("intent") else ""
     body = f'<div>{ctx.rich(q["body"])}</div>' if q.get("body") and not ctx.site.hidden("field", "body") else ""
     to = q.get("to") or []
     to = [to] if isinstance(to, str) else to
@@ -1239,9 +1246,10 @@ def question_card(ctx, r, q):
     follow_fld = ("" if ctx.site.hidden("field", "followUp") else
                   f'<label class="fld"><span>되묻기</span><textarea data-f="followUp" placeholder="되묻고 싶은 것">{esc(a.get("followUp", ""))}</textarea></label>')
     rs = q.get("reason") or {}
-    reason = (f'<dt>고른 이유</dt><dd>{ctx.rich(rs.get("text", ""))}<small>{esc(REASON_BY.get(rs.get("by"), rs.get("by", "")))}</small></dd>'
+    reason = (f'<dt>의도</dt><dd>{ctx.rich(rs.get("text", ""))}<small>{esc(REASON_BY.get(rs.get("by"), rs.get("by", "")))}</small></dd>'
               if rs.get("text") else "")
-    decision = (f'<dl class="qf decision"><dt>결정</dt><dd>{ctx.rich(q["decision"])}</dd>{reason}'
+    decided = "".join(f"<li>{ctx.rich(x)}</li>" for x in decision_lines(q.get("decision")))
+    decision = (f'<dl class="qf decision"><dt>결정</dt><dd><ul class="decided">{decided}</ul></dd>{reason}'
                 f'<dt>반영한 곳</dt><dd class="applied">{ctx.rich(q.get("appliedTo", ""))}</dd></dl>'
                 if q.get("decision") else "")
     form = (f'{said}{body}<div class="rec-line"><b>추천</b>{ctx.rich(q.get("recommendation", ""))}</div>'
@@ -1397,6 +1405,20 @@ def stage_bits(task, keys):
     return out
 
 
+def stage_blocks(ctx, key, st):
+    """A stage's blocks and attachments. A slot marked `gate` (05's D checklist) and the attachments fold
+    into one closed section at the bottom, so the page itself reads as the PR."""
+    kind = ctx.site.domains[ctx.domain]["tasks"][ctx.task].get("type") if ctx.task else None
+    gate = [b for b in st.get("blocks", []) if (schema.slot_of(key, b.get("slot"), kind) or {}).get("gate")]
+    if not gate:
+        return blocks(ctx, st) + attached(ctx, key, st)
+    rest = blocks(ctx, {**st, "blocks": [b for b in st["blocks"] if b not in gate]})
+    items = [it for b in gate for it in b.get("items", [])]
+    done = sum(1 for it in items if it.get("done"))
+    inner = "".join(checklist(ctx, b) for b in gate) + attached(ctx, key, st)
+    return rest + f'<details class="gate"><summary>완료 점검 {done}/{len(items)}</summary>{inner}</details>'
+
+
 def stage_page(site, d, t, page, n, shared=None):
     task = site.domains[d]["tasks"][t]
     ctx = Ctx(site, site.task_page(d, t, page), d, t)
@@ -1408,7 +1430,7 @@ def stage_page(site, d, t, page, n, shared=None):
     else:
         groups = [(STAGE_TITLE.get(k, k), stages[k].get("conclusion") or []) for k in keys if k in stages]
         body = conclusion(ctx, s["status"], groups=groups)
-        body += "".join(blocks(ctx, stages[k]) + attached(ctx, k, stages[k]) for k in keys if k in stages)
+        body += "".join(stage_blocks(ctx, k, stages[k]) for k in keys if k in stages)
         if "screen" in stages and "screen" in keys:
             part = f'<h2 class="part">{esc(STAGE_TITLE["screen"])}</h2>' if any(k in stages for k in keys if k != "screen") else ""
             body += part + screen_refs(ctx, task)

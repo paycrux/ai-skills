@@ -7,7 +7,7 @@ import mimetypes
 import re
 from pathlib import Path
 
-from model import DEFAULT_OPTIONS, REF, parse_ref, plain, read_json
+from model import DEFAULT_OPTIONS, REF, decision_text, parse_ref, plain, read_json
 from render import (FONTS, Ctx, Site, asset, blocks, cases, copy_marks, esc, heading, safe_html, mock_theme, mocks_html,
                     needs_answer, question_homes)
 
@@ -167,7 +167,7 @@ def to_html(site, d, task, who):
             parts.append(f'<h2>요청할 것</h2><div>{"".join(cards.values())}</div>')
         done = decided_items(stage, who)
         if done:
-            lis = "".join(f'<li><b>{ctx.rich(q.get("title", ""))}</b><div>{ctx.rich(q["decision"])}</div></li>' for r, q in done)
+            lis = "".join(f'<li><b>{ctx.rich(q.get("title", ""))}</b><div>{ctx.rich(decision_text(q["decision"]))}</div></li>' for r, q in done)
             parts.append(f'<h2>이미 정한 것</h2><ul class="sq-done">{lis}</ul>')
     if diagrams(task):
         parts.insert(0, blocks(ctx, {"blocks": diagrams(task)}))
