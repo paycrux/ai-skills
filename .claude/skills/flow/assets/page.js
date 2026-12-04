@@ -426,9 +426,9 @@
     let sel = 0;
     const norm = (t) => String(t || "").toLowerCase();
     const mark = (text, words) => {
-      let out = esc(text);
-      words.forEach((w) => { if (w) out = out.replace(new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), (m) => `<mark>${m}</mark>`); });
-      return out;
+      const live = words.filter(Boolean).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+      if (!live.length) return esc(text);
+      return String(text).split(new RegExp(`(${live.join("|")})`, "gi")).map((part, i) => i % 2 ? `<mark>${esc(part)}</mark>` : esc(part)).join("");
     };
     const snippet = (text, words) => {
       const t = String(text || "");

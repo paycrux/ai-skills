@@ -348,13 +348,14 @@ def shell(ctx, title, nav, body, wide=False, answers=None, shared=None, kind=Non
     nav, body = lines(nav), lines(body)
     texts = {who: x["md"] for who, x in (shared or {}).items()}
     data = json.dumps({"refs": ctx.refs, "answers": answers, "share": texts}, ensure_ascii=False).replace("</", "<\\/")
+    task_attr = f' data-task="{esc(ctx.domain)}/{esc(ctx.task)}"' if getattr(ctx, "task", None) else ""
     return (
         "<!doctype html>\n<html lang=\"ko\"><head><meta charset=\"utf-8\">"
         f'<meta name="viewport" content="width=device-width,initial-scale=1">{GENERATOR}'
         f"<title>{esc(title)}</title><link rel=\"stylesheet\" href=\"{FONTS}\"><style>\n{asset('page.css')}</style>{mock_theme(ctx)}{user_style(ctx)}</head>\n<body>\n"
         '<script>try{if(localStorage.getItem("flow-nav-collapsed")==="1")document.body.classList.add("collapsed")}catch(e){}</script>\n'
         '<button class="navtoggle" id="navtoggle" title="목록 접기/펴기 ([ 키)" aria-label="목록 접기/펴기">☰</button>\n'
-        f'<aside class="nav">{nav}</aside>\n<main class="page{" wide" if wide else ""}{f" {kind}" if kind else ""}"{f' data-task="{esc(ctx.domain)}/{esc(ctx.task)}"' if getattr(ctx, "task", None) else ""}>\n{body}\n</main>\n'
+        f'<aside class="nav">{nav}</aside>\n<main class="page{" wide" if wide else ""}{f" {kind}" if kind else ""}"{task_attr}>\n{body}\n</main>\n'
         '<div class="savebar" id="savebar" hidden></div><div class="peek" id="peek" hidden></div><div class="toast" id="toast"></div>\n'
         f'<script type="application/json" id="flow-data">{data}</script>\n'
         f'<script src="{ctx.href(SEARCH_FILE)}"></script>\n<script>\n{asset("page.js")}</script>\n</body></html>\n'
@@ -1075,7 +1076,8 @@ def sot_map(ctx, d, only=None, show_meta=True):
             variants = f'<h3>변형 축</h3><table class="tbl"><thead><tr><th>Figma 축</th><th>값</th><th>코드 속성</th><th>메모</th></tr></thead><tbody>{vrows}</tbody></table>'
         land = frame and (frame[0] > frame[1] or frame[0] > 700)
         if frame:
-            shot = (f'<div class="shot"><div class="fig" data-w="{frame[0]:g}" data-h="{frame[1]:g}"><img src="{esc(ctx.href(f"{d}/{s.get('image', '')}"))}" '
+            src = ctx.href(d + "/" + s.get("image", ""))
+            shot = (f'<div class="shot"><div class="fig" data-w="{frame[0]:g}" data-h="{frame[1]:g}"><img src="{esc(src)}" '
                     f'alt="{esc(s.get("title", ""))} Figma 화면">{"".join(pins)}</div></div>')
         else:
             shot = f'<div class="shot"><p class="note">구조 정보({esc(s.get("metadata", ""))})를 읽지 못했어요.</p></div>'
@@ -1207,7 +1209,8 @@ def grill_conclusion(ctx, stage, s):
             chip = ('<span class="k ans">답이 바뀜 · 반영 전</span>' if q.get("decision")
                     else '<span class="k ans">답 받음 · 반영 전</span>' if (q.get("answer") or {}).get("by") == "user"
                     else '<span class="k pend">답 대기</span>')
-            out.append(f'<li class="wait-q">{ctx.rich(f"[[{r["id"]}-{q["id"]}]]")} {ctx.rich(q.get("title", ""))}{chip}</li>')
+            ref = "[[" + r["id"] + "-" + q["id"] + "]]"
+            out.append(f'<li class="wait-q">{ctx.rich(ref)} {ctx.rich(q.get("title", ""))}{chip}</li>')
     return "".join(out)
 
 
@@ -1394,7 +1397,8 @@ def attached(ctx, key, st, skip_empty=False):
             if f in ext:
                 v = ext[f]
                 val = esc(v) if isinstance(v, (str, int, float)) else f"<code>{esc(json.dumps(v, ensure_ascii=False))}</code>"
-                if isinstance(v, str) and re.match(r"^[\w./-]+\.html$", v) and (ctx.site.domains[ctx.domain]["dir"] / v).exists():
+                if isinstance(v, str) and re.match(r"^[\w./-]+\.html$", v) and ".." not in v.split("/") \
+                        and (ctx.site.domains[ctx.domain]["dir"] / v).exists():
                     shown += diagram(ctx, {"src": v, "height": 760})
                     continue
                 if isinstance(v, str) and IMAGE.match(v):
@@ -1651,7 +1655,8 @@ def search_index(site):
                             head = search_text(r[0]) if r else ""
                             body = " · ".join(f"{c} {search_text(x)}" for c, x in zip(cols[1:], r[1:]) if search_text(x))
                             add("행" if rid else "표", f"{head}" + (f" {search_text(r[1])[:60]}" if len(r) > 1 and not rid else ""),
-                                f"{where} › {bt}", page + (f"#{rid}" if rid else ""), body, search_badges(r))
+                                f"{where} › {bt}", page + (f"#{rid}" if rid else ""), body,
+                                search_badges([verdict_badge(c, (b.get("verdicts") or {}).get(i)) for i, c in enumerate(r)]))
                     elif b.get("type") == "checklist":
                         for it in b.get("items", []):
                             add("항목" if it.get("id") else "표", f"{it.get('id', '')} {search_text(it.get('title', ''))}".strip(),

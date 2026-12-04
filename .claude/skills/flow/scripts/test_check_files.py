@@ -1170,3 +1170,24 @@ class FileLinkTest(unittest.TestCase):
         self.assertIn('<a class="file" href="file:///tmp/a.mp4" target="_blank" rel="noopener">a.mp4</a>', out)
         self.assertIn("[[W2]]", out)
         self.assertNotIn('href="javascript', out)
+
+
+class OldPythonTest(unittest.TestCase):
+    """macOS ships Python 3.9: a quote reused inside a nested f-string (3.12+ only) breaks every command."""
+
+    def test_no_nested_fstring_reuses_its_quote(self):
+        import io
+        import tokenize
+        start = getattr(tokenize, "FSTRING_START", None)
+        if start is None:
+            self.skipTest("this Python cannot even parse the 3.12 form, so importing render already proves it")
+        quote = lambda t: t.lstrip("rRbBfFuU")[0]
+        for f in sorted(Path(__file__).parent.glob("*.py")):
+            stack = []
+            for tok in tokenize.generate_tokens(io.StringIO(f.read_text()).readline):
+                if tok.type in (start, tokenize.STRING) and stack:
+                    self.assertNotEqual(quote(tok.string), stack[-1], f"{f.name}:{tok.start[0]}")
+                if tok.type == start:
+                    stack.append(quote(tok.string))
+                elif tok.type == tokenize.FSTRING_END:
+                    stack.pop()
