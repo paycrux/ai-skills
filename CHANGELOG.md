@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.13.11] - 2026-12-04
+
+### Fixed
+
+- `flow`: 표 · 묶음 제목 아래 한 줄(`sub`)에 쓴 `<code>` 같은 태그가 글자 그대로 보이던 문제를 고침. 본문 칸과 같은 규칙으로 허용한 태그만 서식으로 그림
+
 ## [0.13.10] - 2026-12-03
 
 ### Added
