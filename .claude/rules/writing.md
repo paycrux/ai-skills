@@ -163,6 +163,9 @@ comparison, PR description.
   work.
 - **The top stands alone.** A fact the reader needs now is written there, not behind a link further
   down.
+- **An explanation written for understanding becomes an HTML page** when it runs past one screen
+  or needs a diagram or a comparison to follow. Fixed-format outputs keep their format: vault
+  notes, PR bodies, commit messages, Slack drafts, CHANGELOG, and files a tool reads.
 
 ## Tables
 

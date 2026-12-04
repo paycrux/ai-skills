@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - `rules/writing.md`: dotfiles 원본과 다시 맞춤. 그동안 빠져 있던 검사 안내, 9번(범위는 `–`), 데이터 보고서 · Slack 초안 · 고쳐 쓰기 절이 들어옴. 이 사본이 낡아서 `install.sh`가 `~/.claude/rules`의 새 규칙을 옛 판으로 덮고 있었음
 - `rules/writing.md`: 10번 규칙 추가. ASD-STE100을 80%쯤 따른 짧은 문장(한 문장에 사실 하나, 서술 15어절 · 지시 12어절 이하, 능동문, 한 용어에 한 뜻, 쉬운 말, 명사 셋까지, 절차는 명령형 한 동작). `/flow` 문장 규칙의 일반형이고, `flow` · `skill-creator` 요약에도 한 구절씩 반영
+- `rules/writing.md`: 한 화면을 넘거나 그림·비교가 있어야 이해되는 설명은 HTML 페이지로 만든다는 기준 추가(볼트 노트 · PR 본문 · 커밋 메시지 · Slack 초안 · CHANGELOG · 도구가 읽는 파일은 제 형식 유지)
 - `rules/writing.md`: 7번 규칙에 흐름 · 상태 · 셋 이상의 관계는 글 대신 Mermaid 그림으로 그린다는 기준 추가(Slack 초안 제외)
 
 ### Added
