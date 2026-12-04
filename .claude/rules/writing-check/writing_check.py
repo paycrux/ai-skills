@@ -29,7 +29,8 @@ ROT_LABEL = re.compile(
 HEAVY_WORD = re.compile(
     r"에\s?있어서|되어[지진질집졌져]|하는\s?것이\s?가능|[을를]\s?(?:진행|수행)(?:하|했|한|합|해|중)|에\s?의(?:해|하여|한)"
 )
-SENTENCE_BREAK = re.compile(r"(?<=[.!?])\s+|<br\s*/?>")
+CODE_MARK = "\x00"
+SENTENCE_BREAK = re.compile(r"(?<=[.!?])\s+|<br\s*/?>|\x00")
 CELL_CHAIN = re.compile(r"\d[^|<→]{0,15}→[^|<→]{0,10}\d")
 INLINE_CODE = re.compile(r"`[^`]*`")
 LIST_ITEM = re.compile(r"^\s*(?:[-*•·]|\d+[.)])\s+")
@@ -43,7 +44,7 @@ class Report:
         self.items = []
 
     def add(self, line, rule, content):
-        content = " ".join(content.split()) or "(empty)"
+        content = " ".join(content.replace(CODE_MARK, " ").split()) or "(empty)"
         self.items.append((line, rule, content[:120]))
 
 
@@ -107,6 +108,7 @@ def check_markdown(report, text, slack):
             continue
         if in_fence:
             continue
+        masked = BLOCKQUOTE.sub("", INLINE_CODE.sub(CODE_MARK, raw))
         line = INLINE_CODE.sub("", raw)
         heading = MD_HEADING.match(line)
         if heading:
@@ -114,15 +116,15 @@ def check_markdown(report, text, slack):
             check_prose(report, line_no, heading.group(1))
             continue
         line = BLOCKQUOTE.sub("", line)
-        if line.lstrip().startswith("|"):
-            if re.match(r"^\s+\|", line):
+        if masked.lstrip().startswith("|"):
+            if re.match(r"^\s+\|", masked):
                 report.add(line_no, "indented-table", raw)
-            cells = split_row(line)
+            cells = split_row(masked)
             if all(re.fullmatch(r":?-{3,}:?", cell) for cell in cells if cell):
                 continue
             check_cells(report, line_no, cells)
             for cell in cells:
-                check_prose(report, line_no, cell)
+                check_prose(report, line_no, cell.replace(CODE_MARK, ""))
             continue
         if slack and LIST_ITEM.match(line):
             report.add(line_no, "slack-list", raw)
@@ -144,9 +146,15 @@ class PageParser(HTMLParser):
         self.cell = None
         self.heading = None
 
+    def mark_break(self, tag):
+        line = self.getpos()[0]
+        if tag in self.BREAK and not self.skip_depth and line in self.lines:
+            self.lines[line] += CODE_MARK
+
     def handle_starttag(self, tag, attrs):
         if tag in self.SKIP:
             self.skip_depth += 1
+        self.mark_break(tag)
         line = self.getpos()[0]
         if tag == "tr":
             self.row = (line, [])
@@ -165,6 +173,7 @@ class PageParser(HTMLParser):
         if tag in self.SKIP and self.skip_depth:
             self.skip_depth -= 1
             return
+        self.mark_break(tag)
         if tag in ("td", "th") and self.cell is not None and self.row is not None:
             self.row[1].append(self.cell[1])
             self.cell = None

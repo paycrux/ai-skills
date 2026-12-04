@@ -86,6 +86,11 @@ class LongSentence(unittest.TestCase):
         text = f"> | a | b |\n> | --- | --- |\n> | {words} | x |\n"
         self.assertEqual(check(text), (0, []))
 
+    def test_html_elements_on_one_line_are_separate_sentences(self):
+        half = " ".join(["단어"] * 15)
+        page = f"<html><body>\n<ul><li>{half}</li><li>{half}</li></ul><p>2</p><p>3</p>\n</body></html>\n"
+        self.assertEqual(check(page, "page.html"), (0, []))
+
     def test_flags_long_sentence_in_html_paragraph(self):
         page = f"<html><body>\n<p>{self.LONG}</p>\n</body></html>\n"
         _, lines = check(page, "page.html")
@@ -161,6 +166,20 @@ class MarkdownTables(unittest.TestCase):
     def test_empty_first_cell_is_a_merge_and_passes(self):
         text = "| 기기 | 플랫폼 | 값 |\n|---|---|---|\n| 폴드3 | Android | 3 |\n| | iOS | - |\n"
         self.assertEqual(check(text), (0, []))
+
+    def test_cell_holding_only_inline_code_is_not_empty(self):
+        text = "| 필드 | 타입 |\n|---|---|\n| 이름 | `string` |\n| `foo` | `bar` |\n"
+        self.assertEqual(check(text), (0, []))
+
+    def test_row_of_only_code_cells_is_not_a_separator(self):
+        text = "| a | b |\n|---|---|\n| `foo` | |\n"
+        _, lines = check(text)
+        self.assertEqual(rules(lines), ["empty-cell"])
+
+    def test_row_of_code_cells_is_still_checked(self):
+        text = "| 필드 | 값 |\n|---|---|\n| `foo` | 2~3번 |\n"
+        _, lines = check(text)
+        self.assertEqual(rules(lines), ["range-tilde"])
 
     def test_flags_table_indented_inside_list(self):
         text = "- 결과\n  | a | b |\n  |---|---|\n  | 1 | 2 |\n"
