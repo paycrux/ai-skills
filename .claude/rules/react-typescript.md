@@ -1,49 +1,57 @@
-# React + TypeScript 구현 규칙
+# React + TypeScript Implementation Rules
 
-> 프론트엔드 구현 시 참조. 위반하면 런타임 버그 또는 유지보수 문제를 유발하는 규칙만 수록.
+> Read when implementing frontend code. Lists only rules whose violation causes a runtime bug or a maintenance problem.
 
 ## Hooks
 
-- 최상위에서만 호출 — 조건문, 반복문, 중첩 함수 안에서 호출 금지
-- React 함수 컴포넌트 또는 커스텀 훅에서만 호출
-- 커스텀 훅은 반드시 `use`로 시작
-- `useEffect` 의존성 배열 수정 시 무한루프 방지가 최우선:
-  - 함수/메서드/콜백은 의존성 배열에 추가 금지 (매 렌더마다 새 참조 → 무한루프)
-  - 기존 배열을 전부 제거하고 새로 채우지 말 것 — 기존 유지하면서 필요한 것만 추가/제거
-  - 모든 의존성을 빠짐없이 명시할 필요 없음
-- cleanup이 필요한 `useEffect`는 반드시 cleanup 함수 반환 (타이머, 구독, AbortController)
+- Call hooks only at the top level — never inside a condition, a loop, or a nested function.
+- Call hooks only from a React function component or a custom hook.
+- A custom hook's name always starts with `use`.
+- When editing a `useEffect` dependency array, preventing an infinite loop comes first:
+  - Never add a function, method, or callback to the array (a new reference every render → infinite loop).
+  - Never clear the existing array and refill it — keep what is there and add or remove only what is needed.
+  - Listing every dependency is not required.
+- A `useEffect` that needs cleanup always returns a cleanup function (timers, subscriptions, `AbortController`).
 
-## 불변성
+## Immutability
 
-- state를 직접 변경 금지 — 항상 새 참조 생성
-  - 배열: `[...arr]`, `.map()`, `.filter()` 사용 — `.push()`, `.splice()`, `.sort()` on state 금지
-  - 객체: `{ ...obj }` 사용 — `obj.key = value` on state 금지
-- 중첩 상태 업데이트 시 모든 레벨에서 spread
+- Never mutate state — always create a new reference.
+  - Arrays: use `[...arr]`, `.map()`, `.filter()` — never `.push()`, `.splice()`, `.sort()` on state.
+  - Objects: use `{ ...obj }` — never `obj.key = value` on state.
+- When updating nested state, spread at every level.
 
-## 렌더링
+## Rendering
 
-> React 기본기. 리렌더 이슈는 메모이제이션 훅이 아니라 이 섹션의 구조적 해결로 먼저 푼다.
+> React basics. Solve a re-render problem with the structural fixes in this section first, not with memoization hooks.
 
-- 리스트의 key는 안정적이고 고유해야 함 — 재정렬 가능한 리스트에서 배열 index를 key로 사용 금지
-- 렌더링 주체를 격리 — 자주 변하는 자식이 부모를 함께 리렌더하지 않도록 별도 컴포넌트로 분해
-- 상태는 사용처와 가깝게 배치 — 불필요하게 상위로 끌어올려서 하위 트리 전체를 리렌더 트리거하지 않도록
-- 렌더링 중 계산 가능한 값은 파생(derive) — `useEffect`로 상태 동기화 금지
+- A list key is stable and unique — never use the array index as the key in a list that can reorder.
+- Isolate what renders — split a frequently changing child into its own component so it does not re-render its parent.
+- Keep state close to where it is used — do not lift it higher than needed and re-render the whole subtree.
+- Derive any value that can be computed during render — never sync state through `useEffect`.
 
-## 컴포넌트 패턴
+## Component Patterns
 
-- 이벤트 기반 로직은 이벤트 핸들러에서 처리 — `useEffect` 남용 금지
-- prop drilling 2단계 초과 시 context 또는 composition 패턴 사용
+- Handle event-driven logic in the event handler — do not overuse `useEffect`.
+- When props drill more than two levels, use context or composition.
+- A closure, helper, or type used in exactly one place stays inline — do not name, document, or test it on its own. Exceptions: a props `interface` (the component's public contract) and an event handler whose name says what the action means (`handleSubmit`).
 
-## 메모이제이션
+## Memoization
 
-- `useMemo`/`useCallback`/`React.memo`는 **사용자가 명시적으로 요청할 때만** 도입 — 측정 없이 선제적으로 추가 금지
-- 리렌더 이슈는 위 `렌더링` 섹션의 구조적 해결을 먼저 시도. 메모이제이션은 마지막 수단
-- 렌더링 안에서 매번 새로 생성되는 객체/배열/함수를 메모이된 자식에 전달 금지
+- Add `useMemo` / `useCallback` / `React.memo` **only when the user explicitly asks** — never pre-emptively without a measurement.
+- Try the structural fixes in "Rendering" above first. Memoization is the last resort.
+- Never pass an object, array, or function created anew on every render to a memoized child.
 
 ## TypeScript
 
-- `any` 사용 금지 — `unknown` 사용 후 타입 가드로 좁힐 것
-- 컴포넌트 props는 `interface`로 정의 — inline 타입 지양
-- 이벤트 핸들러 타입은 React 제공 타입 사용 (`React.ChangeEvent<HTMLInputElement>` 등)
-- 유니온 타입으로 상태를 표현할 때 discriminated union 사용
-- `as` 타입 단언 최소화 — 타입 추론 또는 타입 가드 우선
+- No `any` — use `unknown` and narrow it with a type guard.
+- Define component props with an `interface` — avoid inline types.
+- Type event handlers with React's types (`React.ChangeEvent<HTMLInputElement>` and so on).
+- Represent state as a union with a discriminated union.
+- Keep `as` assertions to a minimum — prefer inference or a type guard.
+- Put a guarantee in the type, not in a re-check. Do not verify the result of an operation that just ran (`map.set` then `map.has`, `arr.push` then `arr.length > 0`, `trim()` then a length check). When later code relies on a property (sorted, non-empty, validated), return a type that carries it — a branded type or a discriminated union — or drop the check.
+- No untyped side channels. Do not add a bag parameter or return value (`extra?: Record<string, unknown>`, `meta`, `[data, { tookMs }]`) to carry what the real API lacks. A value that matters becomes a named, typed field. A value that does not is removed. `Record<string, unknown>` passes the `any` rule and is still banned for this.
+
+## Structured Formats
+
+- Parse and build structured text with the standard API, never with a regex or string concatenation: `JSON.parse` / `JSON.stringify`, `URL`, `URLSearchParams`, `DOMParser`, `Intl.DateTimeFormat` / `Intl.NumberFormat`. Hand-rolled escaping with chained `.replace()` counts too.
+- Needing a regex on structured data usually means the data arrived in the wrong shape. Fix the place that produces it first.

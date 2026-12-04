@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- `rules/react-typescript.md`: 바깥 글 "The Big List of Slop"의 슬롭 패턴을 규칙으로 더함. 방금 한 작업의 결과를 다시 검사하지 않고 보장은 타입에 담음. `extra?: Record<string, unknown>` 같은 타입 없는 부수 값을 금지함. JSON · URL · HTML 같은 구조 형식은 정규식 대신 표준 API로 다룸. 한 번만 쓰는 클로저 · 헬퍼 · 타입은 그 자리에 둠. props `interface`와 `handleSubmit` 같은 핸들러는 예외임
+- `rules/react-typescript.md`: 저장소 언어 규칙에 맞춰 본문을 영어로 옮김. 규칙 내용은 그대로임
+
 ## [0.13.11] - 2026-12-04
 
 ### Fixed
