@@ -457,11 +457,55 @@ Sentences are written after the facts sit in their slots (Rules: **Format first*
 Phase no conclusion covers, `~` ranges, `문제 3` pointers, bare identifiers.
 Chat messages at a stop are two or three lines plus what the user should do; the detail is in the page.
 
+### Sentence rules
+
+Every sentence in the document follows a controlled style adapted from ASD-STE100 (Simplified
+Technical English, the controlled language of aerospace maintenance manuals), applied about 80% of the
+way. This covers every slot: conclusions, table cells, `text` blocks, question `body` and
+`recommendation`, decisions, `rule` and `note`. Quotes in `sources` and `said` stay verbatim.
+
+- **One fact per sentence.** Do not chain facts with `~이고`, `~하며`, `~해서` or commas. End the
+  sentence and start a new one.
+- **Short sentences.** At most 15 eojeol (space-separated Korean words) for a description, 12 for an
+  instruction. A longer sentence is two facts — split it.
+- **Name the actor, active voice.** Say who does it: `렌더러가`, `check가`, `사람이`. Never leave the
+  subject for the reader to guess.
+- **One word, one meaning.** Use one term for one thing across the whole task: 칸 (slot), 열 (table
+  column), 묶음 (group), 블록 (JSON block), 머리글 (table header). Do not switch to a synonym. Call a
+  branch or option by its full name (`갈래 A`, not `A`).
+- **Repeat the noun instead of a pronoun** when `이것`, `그`, `위` could point at more than one thing.
+- **Literal words only.** No metaphor or slang: `화면 위에 고정된`, not `떠 있는`; `충돌한다`, not
+  `부딪힌다`.
+- **Lists in a sentence get a colon.** When a sentence names several items, write `다음 세 가지다: A,
+  B, C` instead of folding them into a clause.
+- **Instructions are imperative, one action each.** One step per line in a procedure.
+
+Where the rules meet the form:
+
+- **A table cell** holds one fact per line, joined with `<br>`, and at most two sentences per line.
+  `check` fails on three (`cell-prose`). A cell that names things (a scope row, a column of file
+  names) stays a short noun phrase. Do not turn a name into a sentence.
+- **A conclusion** keeps its 2–5 item limit. Short sentences raise the count, so merge items on one
+  axis into one item of at most two short sentences.
+
+```
+❌ 갈래 C의 행 ID 링크, 역링크, 링크 미리보기, 통합 검색은 A와 부딪히지 않아 그대로 얹는다.
+✅ 갈래 C의 기능 네 개는 갈래 A와 충돌하지 않는다. 이 기능을 그대로 합친다.
+
+❌ 마우스를 미리보기 위로 옮겨도 닫히지 않고, 벗어나면 0.3초 뒤 닫힌다.
+✅ 마우스가 미리보기 위에 있으면 미리보기는 열린 상태로 있다.<br>마우스가 나가면 0.3초 뒤에 닫는다.
+
+❌ 선을 없애라는 말인지, 선이 들쭉날쭉하다는 말인지는 원문만으로 정할 수 없다.
+✅ 이 말의 뜻은 두 가지 중 하나다: 선을 없애라, 또는 선의 위치가 고르지 않다. 원문으로는 정할 수 없다.
+```
+
 ## Rules
 
 - **One domain, one folder** — find before creating; a task on an existing screen goes into that domain's `tasks/`
 - **Conclusions and decisions are sentences a person can read.** Never a dotted chain of keywords,
   never a paragraph of several facts — one fact per conclusion item, and a decision lives where it was applied
+- **Every sentence follows the sentence rules** — short, one fact, the actor named, one term per thing
+  (Communication Style § Sentence rules)
 - **Reference by ID, never by path** — `[[S5]]`, `[[R2-Q1]]`, `[[APP-451#P2]]`, `[[login/S3]]`; IDs are never renumbered or reused
 - **Read the brief, not the file** — `flow.py brief`, plus `--stage <key>` for the stage at hand
 - **Earlier versions are migrated before any work** — `flow.py migrate <docs>`; `check` fails while any remain

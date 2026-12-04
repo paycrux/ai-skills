@@ -124,6 +124,8 @@ A cell holds plain lines, one fact per line, joined with `<br>`.
   write the result, not `기대 결과: …`.
 - No prose: three or more sentences on one line fail (`cell-prose`). Split them into lines, or move
   the explanation into the slot that holds it.
+- Sentences in a cell follow the sentence rules in `SKILL.md` (Communication Style § Sentence rules):
+  one fact per sentence, the actor named, one term per thing, at most two short sentences per line.
 
 ## What `check` reports
 

@@ -99,6 +99,8 @@ page · reading for tokens · legacy documents · earlier versions
 - `summary`: one line for the nav; the page appends the checklist count itself. `[[X7]]` in it shows
   as the plain ID, not a link — put links in `conclusion`.
 - `conclusion`: 2–5 items (`check` fails above 5), one fact each, written as a full sentence and read as a list.
+  Each item is at most two short sentences under the sentence rules in `SKILL.md` (Communication Style
+  § Sentence rules); merge items on one axis rather than going past five.
   On page 01 the `screen` conclusion cites SOT rows only and the `plan` conclusion never does, so the
   two never say the same thing; the `tasks` conclusion cites every Phase. Lead with
   what the item is about, then the outcome, then the ID where it lives (`[[S5]]`, `[[P2]]`). Never pack
