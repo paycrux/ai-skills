@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Replay past /flow requests against the current skill and judge only by files and exit codes.
 
-    python3 regress.py [--case GLOB]... [-j N] [--model MODEL] [--keep]
+    python3 regress.py [--case GLOB]... [-j N] [--agent claude|codex|cursor] [--model MODEL] [--keep]
 
 Each case is evals/<name>/: case.json (prompt, branch, expect), fixture/ (a repository at the
 moment the request was made), optionally branch/ (files committed on the branch on top of it) and
 optionally home/ (the personal $FLOW_HOME — config.json; without it the case runs with an empty one, so
-this machine's own settings never leak in). The fixture is copied to a temp git repo on `branch`, `claude -p`
-runs the prompt there, then the checks below run. No LLM grades anything. Exit 1 when any case fails.
+this machine's own settings never leak in). The fixture is copied to a temp git repo on `branch`, the agent
+(`claude -p`, `codex exec` or `cursor-agent -p`) runs the prompt there with the flow skill installed in
+its own home folder, then the checks below run. No LLM grades anything. Exit 1 when any case fails.
+Codex and Cursor do not report cost, so their cost prints as unknown.
 """
 import argparse
 import fnmatch
@@ -24,6 +26,74 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 EVALS = HERE.parent / "evals"
 FLOW = HERE / "flow.py"
+
+
+# exe: executable names tried in order. skills: folders under $HOME the agent loads skills from —
+# Codex reads $CODEX_HOME/skills (where `install.sh --codex --global` puts them) and ~/.agents/skills;
+# Cursor reads its own folders plus the Claude and Codex ones for compatibility.
+AGENTS = {
+    "claude": {"exe": ("claude",), "skills": (".claude/skills",), "install": "bash install.sh --global"},
+    "codex": {"exe": ("codex",), "skills": (".codex/skills", ".agents/skills"),
+              "install": "bash install.sh --codex --global"},
+    "cursor": {"exe": ("cursor-agent", "agent"),
+               "skills": (".cursor/skills", ".agents/skills", ".claude/skills", ".codex/skills"),
+               "install": "bash install.sh --cursor --global"},
+}
+
+
+def agent_command(agent, exe, prompt, model):
+    if agent == "codex":
+        # Codex has no /skill commands; a skill is invoked by mentioning $name.
+        if prompt.startswith("/flow"):
+            prompt = "$" + prompt[1:]
+        return [exe, "exec", "--json", "--dangerously-bypass-approvals-and-sandbox", "--ephemeral",
+                *(["-m", model] if model else []), prompt]
+    if agent == "cursor":
+        return [exe, "-p", "--output-format", "json", "--force", *(["--model", model] if model else []), prompt]
+    return [exe, "-p", prompt, "--output-format", "json", "--permission-mode", "bypassPermissions",
+            "--no-session-persistence", *(["--model", model] if model else [])]
+
+
+def read_answer(agent, out):
+    """(cost in USD or None when the agent does not report it, the agent's last answer)"""
+    if agent == "codex":
+        answer = ""
+        for line in out.splitlines():
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(event, dict):
+                continue
+            item = event.get("item") or {}
+            if event.get("type") == "item.completed" and item.get("type") in ("agent_message", "assistant_message"):
+                answer = str(item.get("text") or "")
+        return None, answer
+    try:
+        data = json.loads(out)
+    except ValueError:
+        return None, ""
+    res = next((m for m in reversed(data) if m.get("type") == "result"), {}) if isinstance(data, list) else data
+    cost = res.get("total_cost_usd") if agent == "claude" else None
+    return cost, str(res.get("result") or "")
+
+
+def cost_text(agent, cost):
+    if agent != "claude":
+        return "모름"
+    return f"${cost:.2f}" if cost else ""
+
+
+def preflight(agent, home, which):
+    """(the executable, None) when the agent can run the cases, else (None, what to do)."""
+    spec = AGENTS[agent]
+    exe = next((p for p in map(which, spec["exe"]) if p), None)
+    if not exe:
+        return None, f"{' / '.join(spec['exe'])} 명령이 없어요 — {agent}를 설치하고 PATH에 넣은 뒤 다시 실행하세요"
+    if not any((Path(home) / d / "flow" / "SKILL.md").is_file() for d in spec["skills"]):
+        where = ", ".join(f"~/{d}/flow" for d in spec["skills"])
+        return None, f"{agent}가 읽을 flow 스킬이 없어요 ({where}) — 저장소에서 `{spec['install']}`를 실행하세요"
+    return exe, None
 
 
 def sh(cwd, *args, **kw):
@@ -218,10 +288,7 @@ def run_case(case_dir, args):
         shutil.copytree(case_dir / "branch", repo, dirs_exist_ok=True)
         sh(repo, "git", "add", "-A")
         sh(repo, "git", "-c", "user.email=regress@local", "-c", "user.name=regress", "commit", "-qm", "branch work")
-    cmd = ["claude", "-p", case["prompt"], "--output-format", "json", "--permission-mode", "bypassPermissions",
-           "--no-session-persistence"]
-    if args.model:
-        cmd += ["--model", args.model]
+    cmd = agent_command(args.agent, args.exe, case["prompt"], args.model)
     started = time.time()
     home = tmp / "flow-home"
     if (case_dir / "home").is_dir():
@@ -234,14 +301,9 @@ def run_case(case_dir, args):
         out, code = proc.stdout, proc.returncode
     except subprocess.TimeoutExpired:
         out, code = "", "timeout"
-    cost, result = None, ""
-    try:
-        data = json.loads(out)
-        res = next((m for m in reversed(data) if m.get("type") == "result"), {}) if isinstance(data, list) else data
-        cost, result = res.get("total_cost_usd"), str(res.get("result") or "")
-    except ValueError:
-        pass
-    fails = [f"claude -p exit {code}"] if code else []
+    cost, result = read_answer(args.agent, out)
+    run = {"claude": "claude -p", "codex": "codex exec", "cursor": f"{Path(args.exe).name} -p"}[args.agent]
+    fails = [f"{run} exit {code}"] if code else []
     fails += judge(repo, fixture, case.get("expect") or {}, env, result)
     if not args.keep and not fails:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -253,7 +315,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--case", action="append", default=[], help="glob on case names")
     ap.add_argument("-j", "--jobs", type=int, default=1)
-    ap.add_argument("--model")
+    ap.add_argument("--agent", choices=list(AGENTS), default="claude", help="AI tool that runs each case")
+    ap.add_argument("--model", help="passed to the agent as its model option")
     ap.add_argument("--timeout", type=int, default=900)
     ap.add_argument("--keep", action="store_true", help="keep temp repos of passing cases too")
     ap.add_argument("--json", help="write the results to this file")
@@ -262,18 +325,22 @@ def main():
                    and (not args.case or any(fnmatch.fnmatch(p.name, g) for g in args.case)))
     if not cases:
         sys.exit("사례가 없어요")
-    print(f"사례 {len(cases)}개 실행 중 (동시 {args.jobs})", flush=True)
+    args.exe, problem = preflight(args.agent, Path.home(), shutil.which)
+    if problem:
+        sys.exit(problem)
+    print(f"사례 {len(cases)}개 실행 중 (동시 {args.jobs}, {args.agent})", flush=True)
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
         results = list(pool.map(lambda c: run_case(c, args), cases))
     for r in results:
-        cost = f" ${r['cost']:.2f}" if r["cost"] else ""
+        cost = cost_text(args.agent, r["cost"])
+        cost = f" {cost}" if cost else ""
         print(f"{'통과' if r['ok'] else '실패'}  {r['case']}  {r['seconds']}s{cost}")
         for f in r["fails"]:
             print(f"    - {f}")
         if r["dir"]:
             print(f"    저장소: {r['dir']}")
     total = sum(r["cost"] or 0 for r in results)
-    print(f"통과 {sum(r['ok'] for r in results)}/{len(results)} · 비용 ${total:.2f}")
+    print(f"통과 {sum(r['ok'] for r in results)}/{len(results)} · 비용 {cost_text(args.agent, total) or '$0.00'}")
     if args.json:
         Path(args.json).write_text(json.dumps(results, ensure_ascii=False, indent=2) + "\n")
     sys.exit(0 if all(r["ok"] for r in results) else 1)

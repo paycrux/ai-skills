@@ -536,6 +536,6 @@ Where the rules meet the form:
   questions in chat and record the answers in the JSON yourself
 - Document text is Korean; this file and the references are English
 - **After editing this skill, replay the past cases** — `python3 scripts/regress.py -j 5` (about
-  $3, a few minutes). Each case in `evals/<name>/` is a fixture repository plus the request once
+  $3, a few minutes; `--agent codex` or `--agent cursor` runs them under that tool). Each case in `evals/<name>/` is a fixture repository plus the request once
   made there; it passes only on `flow.py check` and file checks, never on an LLM's opinion. A new
   rule worth keeping gets a case
