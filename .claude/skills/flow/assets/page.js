@@ -32,9 +32,15 @@
   // ------------------------------------------------------------ references
 
   const peek = $("#peek");
+  // The box stays while the pointer travels from the link onto it, so a long preview can be scrolled.
+  const hidePeek = () => { clearTimeout(hidePeek.t); hidePeek.t = setTimeout(() => { peek.hidden = true; }, 300); };
+  peek.addEventListener("mouseenter", () => clearTimeout(hidePeek.t));
+  peek.addEventListener("mouseleave", hidePeek);
   document.addEventListener("mouseover", (e) => {
     const a = e.target.closest && e.target.closest("a.ref[data-raw]");
-    if (!a) return;
+    if (!a || peek.contains(a)) return;
+    clearTimeout(hidePeek.t);
+    peek.scrollTop = 0;
     const item = (data.refs || {})[a.dataset.raw];
     peek.innerHTML = item
       ? `<div class="where">${esc(item.where)}</div><b>${item.title}</b><div>${item.body || ""}</div>`
@@ -46,7 +52,7 @@
     peek.style.top = (r.bottom + h + 12 > window.innerHeight ? r.top - h - 8 : r.bottom + 8) + "px";
   });
   document.addEventListener("mouseout", (e) => {
-    if (e.target.closest && e.target.closest("a.ref")) peek.hidden = true;
+    if (e.target.closest && e.target.closest("a.ref") && !peek.contains(e.target)) hidePeek();
   });
 
   // ------------------------------------------------------------ SOT map
@@ -332,6 +338,166 @@
       div.remove();
     };
     (head || $(".page")).after(div);
+  }
+
+  // ------------------------------------------------------------ sticky table headers
+  // Other tables keep CSS sticky (page.css). A table that scrolls sideways is its own scroll box, which stops
+  // CSS sticky at the viewport, so a fixed copy of its header follows instead.
+
+  const pageEl = $(".page");
+  const heads = pageEl ? $$(".tbl-scroll > table", pageEl).filter((t) => t.tHead) : [];
+  if (heads.length) {
+    const bar = document.createElement("div");
+    bar.className = "stickyhead";
+    bar.hidden = true;
+    pageEl.appendChild(bar);
+    let current = null, queued = false;
+    const scroller = (t) => t.parentElement;
+    const place = () => {
+      queued = false;
+      const t = heads.find((x) => {
+        const r = x.getBoundingClientRect();
+        return r.top < 0 && r.bottom > x.tHead.offsetHeight + 24;
+      });
+      if (!t) { bar.hidden = true; current = null; return; }
+      if (current !== t) {
+        current = t;
+        bar.innerHTML = "";
+        const copy = document.createElement("table");
+        copy.className = t.className;
+        const cg = $("colgroup", t);
+        if (cg) copy.appendChild(cg.cloneNode(true));
+        copy.appendChild(t.tHead.cloneNode(true));
+        bar.appendChild(copy);
+      }
+      const copy = bar.firstChild, box = scroller(t), br = box.getBoundingClientRect();
+      copy.style.width = t.getBoundingClientRect().width + "px";
+      const from = $$("th", t.tHead), to = $$("th", copy);
+      from.forEach((th, i) => {
+        const w = th.getBoundingClientRect().width + "px";
+        Object.assign(to[i].style, { width: w, minWidth: w, maxWidth: w });
+      });
+      bar.style.left = br.left + "px";
+      bar.style.width = box.clientWidth + "px";
+      copy.style.transform = `translateX(${-box.scrollLeft}px)`;
+      bar.hidden = false;
+    };
+    const queue = () => { if (!queued) { queued = true; requestAnimationFrame(place); } };
+    document.addEventListener("scroll", queue, true);
+    window.addEventListener("resize", () => { current = null; queue(); });
+    queue();
+  }
+
+  // ------------------------------------------------------------ search
+  // window.FLOW_SEARCH comes from flow-search.js at the docs root, loaded by a plain script tag so it works from disk.
+
+  // On a task page the search covers that task's pages 1–6 only, never other tasks or domains.
+  const SCOPE = (document.querySelector("main.page") || {}).dataset ? document.querySelector("main.page").dataset.task || "" : "";
+  const INDEX = (window.FLOW_SEARCH || []).filter((e) => !SCOPE || (e.s === SCOPE && e.k !== "작업"));
+  if (INDEX.length) {
+    const here = document.querySelector('script[src$="flow-search.js"]').getAttribute("src").replace(/flow-search\.js$/, "");
+    const VERDICT = { Pass: "done", Fail: "v-fail", Partial: "v-partial", Blocked: "v-blocked", "N/T": "out", "N/A": "to", "결함": "v-fail", "확인 필요": "out", "환경 이슈": "to" };
+    const btn = document.createElement("button");
+    btn.className = "searchbtn";
+    const mac = /Mac|iP(hone|ad)/.test(navigator.platform);
+    btn.innerHTML = `${SCOPE ? "이 문서 검색" : "검색"}<kbd>${mac ? "⌘" : "Ctrl+"}F</kbd>`;
+    document.body.appendChild(btn);
+    const kinds = [...new Set(INDEX.map((e) => e.k))];
+    const badges = [...new Set(INDEX.flatMap((e) => e.b))].sort();
+    // Inside one task the place filter is the stage (기획 · 질문 · 구현 계획 …); across documents, domain › task.
+    const placeOf = (e) => SCOPE ? (e.w.split(" › ")[2] || e.t) : e.w.split(" › ").slice(0, 2).join(" › ");
+    const places = [...new Set(INDEX.map(placeOf).filter(Boolean))];
+    if (!SCOPE) places.sort();
+    const box = document.createElement("div");
+    box.className = "search";
+    box.hidden = true;
+    box.innerHTML = `<div class="box" role="dialog" aria-label="검색">
+      <input type="search" placeholder="${SCOPE ? "이 문서의 1–6단계에서 ID · 이름 · 내용으로 검색" : "ID · 이름 · 내용으로 검색"}" autocomplete="off">
+      <div class="filters">
+        <div class="grp" data-g="mode"><span>찾는 곳</span><button class="chip on" data-v="all">이름 + 내용</button><button class="chip" data-v="name">이름만</button><button class="chip" data-v="text">내용만</button></div>
+        <div class="grp" data-g="kind"><span>종류</span>${kinds.map((k) => `<button class="chip" data-v="${esc(k)}">${esc(k)}</button>`).join("")}</div>
+        ${badges.length ? `<div class="grp" data-g="badge"><span>판정 · 구분</span>${badges.map((b) => `<button class="chip" data-v="${esc(b)}">${esc(b)}</button>`).join("")}</div>` : ""}
+        <div class="grp"><span>${SCOPE ? "단계" : "위치"}</span><select><option value="">전체</option>${places.map((p) => `<option>${esc(p)}</option>`).join("")}</select></div>
+      </div>
+      <div class="count"></div><ol></ol></div>`;
+    document.body.appendChild(box);
+    const input = $("input", box), list = $("ol", box), count = $(".count", box), place = $("select", box);
+    const state = { mode: "all", kind: new Set(), badge: new Set() };
+    let sel = 0;
+    const norm = (t) => String(t || "").toLowerCase();
+    const mark = (text, words) => {
+      const live = words.filter(Boolean).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+      if (!live.length) return esc(text);
+      return String(text).split(new RegExp(`(${live.join("|")})`, "gi")).map((part, i) => i % 2 ? `<mark>${esc(part)}</mark>` : esc(part)).join("");
+    };
+    const snippet = (text, words) => {
+      const t = String(text || "");
+      const i = words.length ? norm(t).indexOf(words[0]) : -1;
+      if (i < 0) return t.slice(0, 140);
+      const from = Math.max(0, i - 50);
+      return (from ? "…" : "") + t.slice(from, from + 160) + (from + 160 < t.length ? "…" : "");
+    };
+    const run = () => {
+      const words = norm(input.value).split(/\s+/).filter(Boolean);
+      const hits = [];
+      for (const e of INDEX) {
+        if (state.kind.size && !state.kind.has(e.k)) continue;
+        if (state.badge.size && !e.b.some((b) => state.badge.has(b))) continue;
+        if (place.value && placeOf(e) !== place.value) continue;
+        const name = norm(e.t), text = norm(e.x);
+        let score = 0, ok = true;
+        for (const w of words) {
+          const inName = state.mode !== "text" && name.includes(w);
+          const inText = state.mode !== "name" && text.includes(w);
+          if (!inName && !inText) { ok = false; break; }
+          score += inName ? (name.startsWith(w) ? 4 : 2) : 1;
+        }
+        if (ok && (words.length || state.kind.size || state.badge.size || place.value)) hits.push([score, e]);
+      }
+      hits.sort((a, b) => b[0] - a[0]);
+      const shown = hits.slice(0, 200);
+      count.textContent = words.length || state.kind.size || state.badge.size || place.value
+        ? `${hits.length}건${hits.length > shown.length ? ` · 앞 ${shown.length}건만 보여요` : ""}` : "검색어를 넣거나 필터를 고르세요";
+      sel = 0;
+      list.innerHTML = shown.map(([, e], i) => `<li><a href="${esc(here + e.u)}"${i === 0 ? ' class="sel"' : ""}>
+        <span class="kind">${esc(e.k)}</span><b>${mark(e.t, words)}</b>${e.b.map((b) => `<span class="k ${VERDICT[b] || "out"}">${esc(b)}</span>`).join("")}
+        ${e.w ? `<span class="w">${esc(e.w)}</span>` : ""}${e.x ? `<span class="x">${mark(snippet(e.x, words), words)}</span>` : ""}</a></li>`).join("");
+    };
+    $$(".grp[data-g] .chip", box).forEach((c) => c.addEventListener("click", () => {
+      const g = c.parentElement.dataset.g;
+      if (g === "mode") {
+        $$(".chip", c.parentElement).forEach((x) => x.classList.toggle("on", x === c));
+        state.mode = c.dataset.v;
+      } else {
+        c.classList.toggle("on");
+        state[g].has(c.dataset.v) ? state[g].delete(c.dataset.v) : state[g].add(c.dataset.v);
+      }
+      run();
+      input.focus();
+    }));
+    place.addEventListener("change", run);
+    input.addEventListener("input", run);
+    const open = () => { box.hidden = false; input.focus(); input.select(); run(); };
+    const close = () => { box.hidden = true; };
+    btn.addEventListener("click", open);
+    box.addEventListener("click", (e) => { if (e.target === box) close(); });
+    list.addEventListener("click", (e) => { if (e.target.closest("a")) close(); });
+    document.addEventListener("keydown", (e) => {
+      const typing = /input|textarea|select/i.test(e.target.tagName);
+      const mod = e.metaKey || e.ctrlKey;
+      if ((e.key === "/" && !typing) || (mod && (e.key === "k" || e.key === "f"))) { e.preventDefault(); open(); return; }
+      if (box.hidden) return;
+      const links = $$("a", list);
+      if (e.key === "Escape") close();
+      else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        if (!links.length) return;
+        links[sel] && links[sel].classList.remove("sel");
+        sel = (sel + (e.key === "ArrowDown" ? 1 : links.length - 1)) % links.length;
+        links[sel].classList.add("sel");
+        links[sel].scrollIntoView({ block: "nearest" });
+      } else if (e.key === "Enter" && e.target === input && links[sel]) { links[sel].click(); }
+    });
   }
   paint();
 })();

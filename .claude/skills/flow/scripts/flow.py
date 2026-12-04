@@ -9,7 +9,7 @@
     python3 flow.py brief <docs>/<domain>/tasks/<task>.json [--stage KEY]   what Claude reads to resume
     python3 flow.py changes <docs | docs/domain>            what the person changed ("by": "user")
     python3 flow.py clear <file.json> [--id ID]...            drop "by": "user" once handled
-    python3 flow.py check <docs | docs/domain>
+    python3 flow.py check <docs | docs/domain> [--strict]   --strict also fails on a finished task's document rules
     python3 flow.py export <docs>/<domain>/tasks/<task>.json --to plan|backend --format html|md [-o FILE] [--copy]
     python3 flow.py migrate <docs> [--apply] [--v1 <old-task-dir> --domain ID [--title "..."] [--keep]]
     python3 flow.py merge-xml <base.xml> <expanded.xml>... -o <out.xml>
@@ -55,12 +55,15 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import browser  # noqa: E402
+import copy  # noqa: E402
+import doccheck  # noqa: E402
+import schema  # noqa: E402
 import feature as feat  # noqa: E402
 import migrate  # noqa: E402
 import render  # noqa: E402
 import share  # noqa: E402
 import workflow  # noqa: E402
-from model import (CORE_KEYS, unconfirmed, unconfirmed_line, ITEM_ID, KINDS, REASON_BY, RESERVED_TASK_IDS, STAGE_KEYS, STAGE_TITLE, STATUSES,  # noqa: E402
+from model import (TASK_TYPES, column_groups, local_row, table_rows, CORE_KEYS, unconfirmed, unconfirmed_line, ITEM_ID, KINDS, REASON_BY, RESERVED_TASK_IDS, STAGE_KEYS, STAGE_TITLE, STATUSES,  # noqa: E402
                    domains_of, finished, frame_boxes, git, is_plugin_key, parse_ref, plain, read_json, scope, stage_skeleton, stages_state,
                    task_files, task_items, task_keys, task_state, walk_refs, write_json)
 
@@ -149,7 +152,7 @@ def cmd_task(args):
         sys.exit(f"이미 있는 작업이에요: {path}")
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*", args.id) or args.id.lower() in RESERVED_TASK_IDS:
         sys.exit("작업 ID는 지라 키(APP-452)나 짧은 영어 이름(bug-bottom-inset)으로 — tasks · images · index는 쓸 수 없어요")
-    stages = {k: stage_skeleton(k) for k in parse_stages(args.stages)}
+    stages = {k: stage_skeleton(k, args.type) for k in parse_stages(args.stages)}
     task = {"id": args.id, "title": args.title, "type": args.type,
             "branch": args.branch or git(root, "branch", "--show-current"), "links": [], "stages": stages}
     (root / "tasks").mkdir(exist_ok=True)
@@ -162,7 +165,7 @@ def cmd_add(args):
     made = []
     for k in parse_stages(",".join(args.stages)):
         if k not in task["stages"]:
-            task["stages"][k] = stage_skeleton(k)
+            task["stages"][k] = stage_skeleton(k, task.get("type"))
             made.append(k)
     task["stages"] = ordered(task["stages"])
     write_json(args.task, task)
@@ -270,7 +273,7 @@ def cmd_brief(args):
         print(f"\n[{k}]" + (f" {STAGE_TITLE[k]}" if STAGE_TITLE.get(k, k) != k and k not in CORE_KEYS else ""))
         if custom.get(k, {}).get("instructions"):
             print(f"절차: {custom[k]['instructions']}")
-        for a in workflow.current()["attach"]:
+        for a in workflow.attach_for(t, workflow.current()["attach"]):
             if a["stage"] == k:
                 print(f"붙임 {a['plugin']} · {a['title']}: 절차 {a['instructions']}"
                       + (f" · 모을 값 {', '.join(a['fields'])}" if a["fields"] else "")
@@ -411,7 +414,8 @@ class Index:
                     sot_ids |= {m.get("id") for m in s.get("markers", [])} | {o.get("id") for o in s.get("offscreen", [])}
                 tasks = {}
                 for f in task_files(d):
-                    t = read_json(f)
+                    # Row IDs a slot makes addressable (rowIds) exist only once the slot is filled in.
+                    t = schema.expand(read_json(f))
                     tasks[t["id"]] = set(task_items(t))
                 self.cache[name] = (sot_ids, tasks)
         return self.cache[name]
@@ -488,6 +492,7 @@ def check_domain(d, index, problems):
 
 def check_ref(raw, domain, task, index, problems, where):
     dom, t, item = parse_ref(raw, domain, task)
+    t, item = local_row(raw, dom, task, t, item, lambda d, x: index.exists(d, x, None), index.exists)
     if t is None and item and not re.fullmatch(r"[SX]\d+", item):
         problems.append(f"{where}: [[{raw}]] — 작업 밖에서는 작업 ID를 붙여요 (예: [[APP-1#{item}]])")
     elif not index.exists(dom, t, item):
@@ -535,11 +540,20 @@ def check_task(f, domain, index, problems):
                 problems.append(f"{rel}: 질문이 있는데 작업 의도(intent)가 없어요 — 기획서에서 가설로 시작해요")
             continue
         for b in st.get("blocks", []):
-            if b.get("type") == "table":
+            if b.get("type") == "table" and not schema.slot_of(k, b.get("slot"), t.get("type")):
                 n = len(b.get("columns", []))
                 bad = [i + 1 for i, r in enumerate(b.get("rows", [])) if len(r) != n]
                 if bad:
                     problems.append(f"{rel} {k} 표 '{b.get('title', '')}': 칸 수가 머리글({n})과 다른 행 {bad}")
+                w = b.get("widths")
+                if w is not None and not (isinstance(w, list) and len(w) == n and all(
+                        isinstance(x, (int, float)) and not isinstance(x, bool) and x > 0 for x in w)):
+                    problems.append(f"{rel} {k} 표 '{b.get('title', '')}': widths는 머리글 수({n})만큼의 양수 목록이에요")
+                if b.get("groups") is not None and len(column_groups(b)) != len(b.get("groups") or []):
+                    problems.append(f"{rel} {k} 표 '{b.get('title', '')}': groups는 {{title, from, span(2 이상)}} 목록이고 머리글 안에서 겹치지 않아야 해요")
+                mw = b.get("minWidth")
+                if mw is not None and not (isinstance(mw, int) and not isinstance(mw, bool) and mw > 0 and w):
+                    problems.append(f"{rel} {k} 표 '{b.get('title', '')}': minWidth는 widths와 함께 쓰는 양의 정수(px)예요")
             if b.get("type") == "diagram" and not (f.parent.parent / str(b.get("src", ""))).is_file():
                 problems.append(f"{rel} {k} 흐름도 '{b.get('title', '')}': 파일 {b.get('src', '')}이 없어요")
         if st.get("status") not in STATUSES:
@@ -571,6 +585,21 @@ def check_task(f, domain, index, problems):
     dup = sorted({i for i in ids if ids.count(i) > 1})
     if dup:
         problems.append(f"{rel}: ID가 겹쳐요: {', '.join(dup)}")
+    rows = []
+
+    def gather_rows(node):
+        if isinstance(node, dict):
+            rows.extend(rid for rid, _ in table_rows(node))
+            for k, v in node.items():
+                if k != "ext":
+                    gather_rows(v)
+        elif isinstance(node, list):
+            for v in node:
+                gather_rows(v)
+
+    gather_rows({k: v for k, v in schema.expand(copy.deepcopy(t))["stages"].items() if k != "grill"})
+    for rid in sorted({r for r in rows if rows.count(r) > 1 or r in ids}):
+        problems.append(f"{rel}: 행 ID {rid}가 겹쳐요")
     walk_refs(stages, None, lambda raw, owner: check_ref(raw, domain, t.get("id"), index, problems, rel))
     marks = list(user_marks(t))
     if marks:
@@ -596,6 +625,18 @@ def record_problems(t, rel, problems):
                     problems.append(f"{rel} {it.get('id')}: by는 {'/'.join(ITEM_BY)} 중 하나")
                 if "unknown" in it and not str(it.get("unknown") or "").strip():
                     problems.append(f"{rel} {it.get('id')}: unknown에는 무엇이 없어서 모르는지 적어요")
+
+
+def doc_rules(doms):
+    """doccheck on every task → (problems of live tasks, problems of finished ones)."""
+    live, done = [], []
+    for d in doms:
+        for f in task_files(d):
+            t = read_json(f)
+            out = done if t.get("pruned") or finished(t) else live
+            found = schema.validate(t) + doccheck.task_problems(schema.expand(copy.deepcopy(t)))
+            out += [f"{d.name}/tasks/{f.name} {where}: {msg}" for _, where, msg in found]
+    return live, done
 
 
 def unknown_notes(doms):
@@ -648,7 +689,7 @@ def custom_checks(task_file, t, rel, problems):
         code, tail = run_gate(c["check"], task_file, c["key"], c["dir"])
         if code != 0:
             problems.append(f"{rel} {c['key']}: 완료인데 통과 명령이 실패했어요 ({code}) — {c['check']}" + (f" · {tail}" if tail else ""))
-    for a in workflow.current()["attach"]:
+    for a in workflow.attach_for(t, workflow.current()["attach"]):
         st = stages.get(a["stage"])
         if not st or st.get("status") != "done":
             continue
@@ -847,6 +888,14 @@ def cmd_check(args):
     problems += [f"HTML: {s} — flow.py build {docs}" for s in render.stale(docs)]
     notes, drift = plan_drift(docs, doms)
     problems += drift + repro_problems(docs, doms)
+    doc_live, doc_done = doc_rules(doms)
+    problems += doc_live
+    if getattr(args, "strict", False):
+        problems += doc_done
+    elif doc_done:
+        print(f"문서 점검 {len(doc_done)}건 (끝난 작업이라 실패로 치지 않아요 — --strict면 실패)")
+        for n in doc_done:
+            print(f"- {n}")
     unknown = unknown_notes(doms)
     if unknown:
         print(f"모르는 값 {len(unknown)}건 (수집할 수 없어 비워 둔 칸 — 실패로 치지 않아요)")
@@ -940,6 +989,53 @@ def locate_docs(path):
 
 # ---------------------------------------------------------------- migrate
 
+def fill_slots(docs, apply):
+    """Blocks written before the slots existed get the slot their title names; an empty placeholder goes.
+    Finished tasks are left as they are. Returns what it did, or would do without --apply."""
+    lines = []
+    for d in domains_of(docs):
+        for f in task_files(d):
+            t = read_json(f)
+            if t.get("pruned") or finished(t):
+                continue
+            rel, changed = f"{d.name}/tasks/{f.name}", False
+            for key, st in (t.get("stages") or {}).items():
+                if not schema.slotted(key, t.get("type")) or not isinstance(st, dict):
+                    continue
+                keep, heading = [], None
+                for b in st.get("blocks") or []:
+                    if b.get("slot"):
+                        keep.append(b)
+                        continue
+                    guess, name = schema.infer(key, b, t.get("type")), b.get("title") or b.get("type")
+                    if guess == "drop":
+                        changed = True
+                        if b.get("type") == "text":
+                            heading = b.get("title")  # an appendix heading names the tables under it
+                        lines.append(f"{rel} {key} '{name}': 빈 자리라 지워요")
+                        continue
+                    if guess:
+                        slot = schema.slot_of(key, guess, t.get("type")) or {}
+                        own = guess in ("phase", "cases") or slot.get("titled")
+                        if b.get("type") == "part" and slot.get("type") == "text":
+                            b = {"type": "text", "html": b.get("sub", "")}
+                        b = {"slot": guess, **{k: v for k, v in b.items()
+                                               if (k != "title" or own) and k not in schema.TABLE_OPTIONS and k != "minor"}}
+                        if slot.get("group") and not b.get("name") and heading:
+                            b["name"] = heading
+                        changed = True
+                        lines.append(f"{rel} {key} '{name}' → slot {guess}")
+                    else:
+                        lines.append(f"{rel} {key} '{name}': 맞는 slot을 못 찾았어요 — references/schema.md를 보고 옮겨 써요")
+                    keep.append(b)
+                st["blocks"] = keep
+            if changed and apply:
+                write_json(f, t)
+    if lines and not apply:
+        lines.append(f"slot 채우기는 아직 하지 않았어요 — flow.py migrate {docs} --apply")
+    return lines
+
+
 def cmd_migrate(args):
     docs = Path(args.docs)
     if args.v1:
@@ -962,9 +1058,14 @@ def cmd_migrate(args):
             print(f"  {t}")
         if len(tracked) > 8:
             print(f"  … 외 {len(tracked) - 8}개")
+    slot_lines = fill_slots(docs, args.apply)
+    for line in slot_lines:
+        print(line)
     if not server and not v1:
-        if not tracked:
+        if not tracked and not slot_lines:
             print("옮길 이전 버전 문서가 없어요")
+        if args.apply and slot_lines:
+            render.build(docs)
         return
     if server and not args.apply:
         print("이전 로컬 서버 방식의 파일이에요. 아직 지우지 않았어요:")
@@ -1442,7 +1543,7 @@ def main():
     p.add_argument("domain")
     p.add_argument("id")
     p.add_argument("--title", required=True)
-    p.add_argument("--type", default="기능 개발")
+    p.add_argument("--type", default="기능 개발", choices=TASK_TYPES)
     p.add_argument("--branch")
     p.add_argument("--stages", default="tasks", help="comma-separated: " + ",".join(STAGE_KEYS))
     p.set_defaults(fn=cmd_task)
@@ -1464,6 +1565,8 @@ def main():
     for name, fn in (("changes", cmd_changes), ("check", cmd_check)):
         p = sub.add_parser(name)
         p.add_argument("target")
+        if name == "check":
+            p.add_argument("--strict", action="store_true")
         p.set_defaults(fn=fn)
     p = sub.add_parser("export")
     p.add_argument("task")

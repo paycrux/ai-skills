@@ -16,4 +16,5 @@
 /notion/diagrams/.receipts/
 /features/*/index.html
 *.md.html
+/flow-search.js
 # flow:end

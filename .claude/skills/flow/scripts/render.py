@@ -6,8 +6,9 @@ import re
 from pathlib import Path
 
 import feature as feat
+import schema
 import workflow
-from model import (CORE_PAGES, DEFAULT_OPTIONS, ITEM_ID, KIND, PAGES, REASON_BY, REF, STAGE_TITLE, STATE_LABEL, UNSURE, domains_of,
+from model import (decision_lines, decision_text, column_groups, column_labels as model_labels, local_row, row_id, CORE_PAGES, DEFAULT_OPTIONS, checklist_count, ITEM_ID, KIND, PAGES, REASON_BY, REF, STAGE_TITLE, STATE_LABEL, UNSURE, domains_of,
                    frame_boxes, git, grill_state, page_file, page_state, parse_ref, place, plain, read_json, stage_state,
                    task_files, task_items, task_pages, task_state, unconfirmed, walk_refs)
 
@@ -76,6 +77,18 @@ def safe_html(text):
     return _OWN_TAG.sub(lambda m: "<" + m.group(1).replace("&quot;", '"') + ">", out)
 
 
+_MD_LINK = re.compile(r"(?<!\[)\[([^\[\]]+)\]\(((?:https?|file|mailto):[^)\s]+)\)")
+
+
+def md_links(text):
+    """[label](url) in already-escaped text → a link that opens in a new tab; web, mail and file URLs only."""
+    return _MD_LINK.sub(lambda m: f'<a class="file" href="{m.group(2)}" target="_blank" rel="noopener">{m.group(1)}</a>', text)
+
+
+# A screen capture cell: a GitHub attachment URL or an image file (web or relative path).
+IMAGE = re.compile(r"^(?:https://github\.com/user-attachments/assets/\S+|\S+\.(?:png|jpe?g|gif|webp))$", re.I)
+
+
 def safe_url(url):
     """A link from JSON: web, mail and file links only — a javascript: or data: URL becomes inert."""
     u = str(url or "").strip()
@@ -107,7 +120,7 @@ class Site:
             screens = read_json(d / "screens.json", {"screens": []})
             tasks, mtimes = {}, {}
             for f in task_files(d):
-                t = read_json(f)
+                t = schema.expand(read_json(f))
                 tasks[t["id"]] = t
                 mtimes[t["id"]] = f.stat().st_mtime
             self.domains[d.name] = {"dir": d, "info": info, "screens": screens, "tasks": tasks, "mtimes": mtimes,
@@ -172,6 +185,33 @@ class Site:
         return None
 
 
+def backrefs(task):
+    """Row or item ID → the rows and items in this task that point at it, in page order."""
+    out = {}
+
+    def note(text, owner):
+        for m in REF.finditer(text if isinstance(text, str) else json.dumps(text, ensure_ascii=False)):
+            raw = m.group(1)
+            if "/" in raw or "#" in raw or raw == owner:
+                continue
+            seen = out.setdefault(raw, [])
+            if owner not in seen:
+                seen.append(owner)
+
+    for st in (task.get("stages") or {}).values():
+        for b in st.get("blocks", []) if isinstance(st, dict) else []:
+            if b.get("type") == "table" and b.get("rowIds"):
+                for r in b.get("rows", []):
+                    rid = row_id(r)
+                    if rid:
+                        note(r[1:], rid)
+            elif b.get("type") == "checklist":
+                for it in b.get("items", []):
+                    if it.get("id"):
+                        note([it.get("title", ""), it.get("rows", [])], it["id"])
+    return out
+
+
 class Ctx:
     """One page being rendered: where it is and which references it shows."""
 
@@ -195,6 +235,8 @@ class Ctx:
         dom = site.domains.get(d)
         if not dom:
             return None, None
+        t, item = local_row(raw, d, self.task, t, item, lambda _d, x: x in dom["tasks"],
+                            lambda _d, x, i: i in dom["items"].get(x, {}))
         if t is None:
             hit = site.sot(d, item) if item else None
             if not hit:
@@ -226,7 +268,7 @@ class Ctx:
             prev = {"where": where, "title": f"{item} · {node.get('from', '')}",
                     "body": " · ".join(esc(plain(q.get("title", ""))) for q in node.get("questions", []))}
         elif "recommendation" in node or "said" in node:
-            prev = {"where": where, "title": f"{item} {node.get('title', '')}", "body": node.get("decision") or "답을 기다려요"}
+            prev = {"where": where, "title": f"{item} {node.get('title', '')}", "body": decision_text(node.get("decision")) or "답을 기다려요"}
         elif "cells" in node:
             first = node["cells"][0] if node["cells"] else ""
             first = first.get("text", "") if isinstance(first, dict) else first
@@ -254,9 +296,9 @@ class Ctx:
             if not target:
                 return f'<a class="ref broken" data-raw="{esc(raw)}" title="찾을 수 없는 참조">{esc(raw)}</a>'
             if raw not in self.refs:
-                self.refs[raw] = {k: (v if k == "where" else flat_refs(safe_html(v))) for k, v in prev.items()}
+                self.refs[raw] = {k: (v if k == "where" else flat_refs(md_links(safe_html(v)))) for k, v in prev.items()}
             return f'<a class="ref" data-raw="{esc(raw)}" href="{esc(self.href(target))}">{esc(raw)}</a>'
-        return REF.sub(link, safe_html(text))
+        return REF.sub(link, md_links(safe_html(text)))
 
 
 def plain_refs(text):
@@ -294,18 +336,29 @@ def user_style(ctx):
     return out
 
 
-def shell(ctx, title, nav, body, wide=False, answers=None, shared=None):
+BLOCK_START = re.compile(r"(?<!\n)(?=<(?:li|tr|h[1-4]|p|section|details|dl|dt|table|aside|main)[\s>]|<(?:a|span) class=\"(?:tn|step)[\s\"])")
+
+
+def lines(html):
+    """One block per source line — a checker that reports by line can then say where a sentence is."""
+    return BLOCK_START.sub("\n", html)
+
+
+def shell(ctx, title, nav, body, wide=False, answers=None, shared=None, kind=None):
+    nav, body = lines(nav), lines(body)
     texts = {who: x["md"] for who, x in (shared or {}).items()}
     data = json.dumps({"refs": ctx.refs, "answers": answers, "share": texts}, ensure_ascii=False).replace("</", "<\\/")
+    task_attr = f' data-task="{esc(ctx.domain)}/{esc(ctx.task)}"' if getattr(ctx, "task", None) else ""
     return (
         "<!doctype html>\n<html lang=\"ko\"><head><meta charset=\"utf-8\">"
         f'<meta name="viewport" content="width=device-width,initial-scale=1">{GENERATOR}'
         f"<title>{esc(title)}</title><link rel=\"stylesheet\" href=\"{FONTS}\"><style>\n{asset('page.css')}</style>{mock_theme(ctx)}{user_style(ctx)}</head>\n<body>\n"
         '<script>try{if(localStorage.getItem("flow-nav-collapsed")==="1")document.body.classList.add("collapsed")}catch(e){}</script>\n'
         '<button class="navtoggle" id="navtoggle" title="목록 접기/펴기 ([ 키)" aria-label="목록 접기/펴기">☰</button>\n'
-        f'<aside class="nav">{nav}</aside>\n<main class="page{" wide" if wide else ""}">\n{body}\n</main>\n'
+        f'<aside class="nav">{nav}</aside>\n<main class="page{" wide" if wide else ""}{f" {kind}" if kind else ""}"{task_attr}>\n{body}\n</main>\n'
         '<div class="savebar" id="savebar" hidden></div><div class="peek" id="peek" hidden></div><div class="toast" id="toast"></div>\n'
-        f'<script type="application/json" id="flow-data">{data}</script>\n<script>\n{asset("page.js")}</script>\n</body></html>\n'
+        f'<script type="application/json" id="flow-data">{data}</script>\n'
+        f'<script src="{ctx.href(SEARCH_FILE)}"></script>\n<script>\n{asset("page.js")}</script>\n</body></html>\n'
     )
 
 
@@ -328,15 +381,22 @@ def export_menu(ctx, d, t, shared):
             '그림이 든 HTML 파일이 필요하면 Claude에게 “기획 공유본 HTML 만들어줘”라고 하면 돼요 (<code>flow.py export</code>).</p></div></details>')
 
 
-def conclusion(ctx, status, items=None, lis=None):
+def conclusion(ctx, status, items=None, lis=None, groups=None):
+    """groups: [(label, items)] when one page shows several stages — each stage's lines under its own name."""
+    if groups and len([g for g in groups if g[1]]) > 1:
+        body = "".join(f'<div class="cgroup"><h3>{esc(label)}</h3><ul>{"".join(f"<li>{ctx.rich(c)}</li>" for c in its)}</ul></div>'
+                       for label, its in groups if its)
+        return f'<section class="conclusion" data-status="{esc(status)}"><h2>결론</h2><div class="cbody">{body}</div></section>'
+    if groups:
+        items = [c for _, its in groups for c in its]
     lis = lis if lis is not None else "".join(f"<li>{ctx.rich(c)}</li>" for c in items or [])
-    return f'<section class="conclusion" data-status="{esc(status)}"><h2>결론</h2><ul>{lis or "<li>아직 없어요.</li>"}</ul></section>'
+    return f'<section class="conclusion" data-status="{esc(status)}"><h2>결론</h2><ul class="cbody">{lis or "<li>아직 없어요.</li>"}</ul></section>'
 
 
 def checklist(ctx, block):
     items = []
     for it in block.get("items", []):
-        rows = "".join(f'<li><span class="label">{esc(a)}:</span> {ctx.rich(b)}</li>' for a, b in it.get("rows", []))
+        why, rows = item_rows(ctx, it.get("rows", []))
         srv = '<span class="k ans srv">사람이 체크 · 반영 전</span>' if it.get("by") == "user" else ""
         if it.get("by") == "inferred":
             srv += '<span class="k pend">추정 · 사람 확인 전</span>'
@@ -344,10 +404,50 @@ def checklist(ctx, block):
             srv += f'<span class="k out">모름 · {esc(it["unknown"])}</span>'
         items.append(f'<li id="{esc(it["id"])}" class="{"done" if it.get("done") else ""}"><label>'
                      f'<input type="checkbox" data-check="{esc(it["id"])}"{" checked" if it.get("done") else ""}> '
-                     f'<span><b>{ctx.rich(it.get("title", ""))}</b></span></label>{srv}{f"<ul>{rows}</ul>" if rows else ""}</li>')
+                     f'<span><b>{ctx.rich(it.get("title", ""))}</b></span></label>{srv}{why}{rows}</li>')
     hid = f' id="{esc(block["id"])}"' if block.get("id") else ""
     empty = '<li class="note">아직 없어요.</li>'
-    return f'<h2{hid}>{esc(block.get("title", ""))}</h2><ul class="check">{"".join(items) or empty}</ul>'
+    head = f'<h2{hid}>{esc(block.get("title", ""))}</h2>' if block.get("title") else ""
+    tests = block.get("tests") if isinstance(block.get("tests"), dict) else None
+    if not tests:
+        return f'{head}<ul class="check">{"".join(items) or empty}</ul>'
+    # A Phase reads 테스트 → 구현 → 검증: the tests written first, the items, then the P<n>-V check.
+    ids = [it.get("id", "") for it in block.get("items", [])]
+    build = "".join(h for h, i in zip(items, ids) if not str(i).endswith("-V"))
+    check = "".join(h for h, i in zip(items, ids) if str(i).endswith("-V"))
+    listed = "".join(f"<li>{ctx.rich(x)}</li>" for x in tests.get("items") or [])
+    where = f'<p class="tfile">{ctx.rich(tests["file"])}</p>' if tests.get("file") else ""
+    tdd = (f'<h3 class="flow-step">테스트</h3><div class="tdd"><p class="core">{ctx.rich(tests.get("core", ""))}</p>'
+           f'<ul class="tests">{listed}</ul>{where}</div>')
+    out = head + tdd + f'<h3 class="flow-step">구현</h3><ul class="check">{build or empty}</ul>'
+    return out + (f'<h3 class="flow-step">검증</h3><ul class="check">{check}</ul>' if check else "")
+
+
+ROW_ORDER = ("파일", "SOT", "재사용", "패턴", "테스트", "실패 커밋", "증상", "재현", "원인", "blocker")
+
+
+def item_rows(ctx, rows):
+    """An item reads title > intent > the rest: 의도 and 결정 (what the questions decided) as plain lines right
+    under the title, then the other rows in one fixed order."""
+    why = [r[1] for k in ("의도", "결정") for r in rows if len(r) >= 2 and r[0] == k]
+    rank = {k: i for i, k in enumerate(ROW_ORDER)}
+    rest = sorted((r for r in rows if len(r) >= 2 and r[0] not in ("의도", "결정")), key=lambda r: rank.get(r[0], len(rank)))
+    lines = "".join(f"<p>{ctx.rich(x)}</p>" for x in why)
+    return (f'<div class="why">{lines}</div>' if lines else ""), row_list(ctx, rest)
+
+
+def row_list(ctx, rows):
+    """Item rows as label | value on the grid; a label repeated in a row of rows is written once."""
+    out, last = [], None
+    for row in rows:
+        if len(row) < 2:
+            continue
+        a, b = row[0], row[1]
+        if a != last:
+            out.append(f"<dt>{esc(a)}</dt>")
+        out.append(f"<dd>{ctx.rich(b)}</dd>")
+        last = a
+    return f'<dl class="rows">{"".join(out)}</dl>' if out else ""
 
 
 def quotes(ctx, items):
@@ -468,7 +568,79 @@ def diagram(ctx, b):
 def heading(b):
     hid = f' id="{esc(b["id"])}"' if b.get("id") else ""
     small = f'<small>{esc(b["sub"])}</small>' if b.get("sub") else ""
-    return f'<h2{hid}>{esc(b.get("title", ""))}{small}</h2>'
+    if not b.get("title") and not small:
+        return ""
+    tag, cls = ("h3", ' class="minor"') if b.get("minor") else ("h2", "")
+    return f'<{tag}{hid}{cls}>{esc(b.get("title", ""))}{small}</{tag}>'
+
+
+def verdict_badge(cell, allowed):
+    """A verdict column's first line, written as a bare value (Pass, 결함), is drawn as its badge."""
+    if not allowed or not isinstance(cell, str):
+        return cell
+    head, sep, rest = (re.split(r"(<br\s*/?>)", cell, maxsplit=1) + ["", ""])[:3]
+    cls = allowed.get(head.strip())
+    return f'<span class="k {cls}">{esc(head.strip())}</span>{sep}{rest}' if cls else cell
+
+
+def valid_widths(b):
+    w = b.get("widths")
+    return (isinstance(w, list) and bool(w) and len(w) == len(b.get("columns", []))
+            and all(isinstance(x, (int, float)) and not isinstance(x, bool) and x > 0 for x in w))
+
+
+BODY_WIDTH, COL_FLOOR = 1056, 88
+
+
+def min_width(b):
+    mw = b.get("minWidth")
+    return mw if valid_widths(b) and isinstance(mw, int) and not isinstance(mw, bool) and mw > 0 else 0
+
+
+def open_table(b):
+    """Opening tags: fixed column ratios (widths), a minimum width that scrolls sideways, header groups."""
+    cls, rules, cols = ["tbl"], "", ""
+    if valid_widths(b):
+        total = sum(b["widths"])
+        pct = [round(x * 100 / total, 2) for x in b["widths"]]
+        name = "cw-" + "-".join(f"{p:g}".replace(".", "_") for p in pct)
+        if min_width(b):
+            name += f"-m{min_width(b)}"
+            rules += f".tbl.{name}{{min-width:{min_width(b)}px}}"
+        cls += ["cols", name]
+        # A narrow column holds a row ID or a reference at body size; at the usual 1056px body it would be
+        # thinner than one, so it gets a fixed floor. Browsers ignore max() on <col>; a px column with %
+        # siblings makes the % columns share what is left.
+        rules += "".join(f".tbl.{name} col:nth-child({i + 1}){{width:{COL_FLOOR}px}}" if p * BODY_WIDTH / 100 < COL_FLOOR
+                         else f".tbl.{name} col:nth-child({i + 1}){{width:{p:g}%}}" for i, p in enumerate(pct))
+        cols = "<colgroup>" + "<col>" * len(pct) + "</colgroup>"
+    if column_groups(b):
+        cls.append("grouped")
+    style = f"<style>{rules}</style>" if rules else ""
+    tag = f'<table class="{" ".join(cls)}">{cols}'
+    return style + (f'<div class="tbl-scroll">{tag}' if min_width(b) else tag)
+
+
+def close_table(b):
+    return "</table></div>" if min_width(b) else "</table>"
+
+
+def table_head(b):
+    cols = b.get("columns", [])
+    groups = column_groups(b)
+    if not groups:
+        return "<thead><tr>" + "".join(f"<th>{esc(c)}</th>" for c in cols) + "</tr></thead>"
+    starts = {g[0]: g for g in groups}
+    inside = {i for start, span, _ in groups for i in range(start, start + span)}
+    top, below = [], []
+    for i, c in enumerate(cols):
+        if i in starts:
+            top.append(f'<th colspan="{starts[i][1]}" class="grp">{esc(starts[i][2])}</th>')
+        if i in inside:
+            below.append(f"<th>{esc(c)}</th>")
+        else:
+            top.append(f'<th rowspan="2">{esc(c)}</th>')
+    return f'<thead><tr>{"".join(top)}</tr><tr class="sub">{"".join(below)}</tr></thead>'
 
 
 def blocks(ctx, stage, after=None):
@@ -487,14 +659,35 @@ def blocks(ctx, stage, after=None):
             out.append(routes_block(ctx, b))
         elif t == "quote":
             out.append(f"<h2>{esc(b.get('title') or '인용')}</h2>{quotes(ctx, b.get('items', []))}")
+        elif t == "group":
+            out.append(f'<h2>{esc(b.get("title", ""))}</h2>')
+        elif t == "part":
+            small = f'<small>{esc(b["sub"])}</small>' if b.get("sub") else ""
+            out.append(f'<h2 class="part">{esc(b.get("title", ""))}{small}</h2>')
         elif t == "table":
-            head = "".join(f"<th>{esc(c)}</th>" for c in b.get("columns", []))
-            rows = "".join("<tr>" + "".join(f"<td>{f'<b>{copy_marks(ctx.rich(c))}</b>' if i == 0 else copy_marks(ctx.rich(c))}</td>"
-                                            for i, c in enumerate(r)) + "</tr>" for r in b.get("rows", []))
-            out.append(f'<h2>{esc(b.get("title", ""))}</h2><table class="tbl"><thead><tr>{head}</tr></thead><tbody>{rows}</tbody></table>')
+            back_map = backrefs(ctx.site.domains[ctx.domain]["tasks"][ctx.task]) if b.get("rowIds") and ctx.task else {}
+
+            def tr(r):
+                rid = row_id(r) if b.get("rowIds") else None
+                cells = []
+                for i, c in enumerate(r):
+                    cell = copy_marks(ctx.rich(verdict_badge(c, (b.get("verdicts") or {}).get(i))))
+                    if i in (b.get("images") or []) and IMAGE.match(str(c or "").strip()):
+                        u = esc(safe_url(str(c).strip()))
+                        cell = f'<a class="shot" href="{u}" target="_blank" rel="noopener"><img src="{u}" alt="{esc(plain(r[0]))} 화면" loading="lazy"></a>'
+                    if i == 0:
+                        cell = f'<a class="rowid" href="#{esc(rid)}"><b>{cell}</b></a>' if rid else f"<b>{cell}</b>"
+                        back = [x for x in back_map.get(rid, []) if ctx.resolve(x)[0]] if rid else []
+                        if back:
+                            cell += '<div class="backrefs"><span>참조</span> ' + " ".join(ctx.rich(f"[[{x}]]") for x in back) + "</div>"
+                    cells.append(f"<td>{cell}</td>")
+                return (f'<tr id="{esc(rid)}">' if rid else "<tr>") + "".join(cells) + "</tr>"
+            rows = "".join(tr(r) for r in b.get("rows", []))
+            out.append(f'{heading(b)}{open_table(b)}{table_head(b)}<tbody>{rows}</tbody>{close_table(b)}')
         else:
             cls = ' class="bridge"' if b.get("style") == "bridge" else ""
-            out.append(f'{heading(b)}<div{cls}>{copy_marks(ctx.rich(b.get("html", "")))}</div>')
+            body = b.get("html", "")
+            out.append(heading(b) + (f'<div{cls}>{copy_marks(ctx.rich(body))}</div>' if body else ""))
     return "".join(out)
 
 
@@ -597,9 +790,9 @@ def nav_steps(ctx, d, t, current):
             steps.append(f'<span class="step skip" data-n="{n}"><b>{esc(title)}</b><span>건너뜀</span></span>')
             continue
         on = " on" if current == k else ""
-        summary = esc(plain_refs(s["summary"]))
-        steps.append(f'<a class="step {s["status"]}{on}" data-n="{n}" href="{ctx.href(ctx.site.task_page(d, t, k))}" title="{summary}">'
-                     f'<b>{esc(title)}</b><span>{summary}</span></a>')
+        bits = stage_bits(task, keys) or [esc(plain_refs(s["summary"]))]
+        steps.append(f'<a class="step {s["status"]}{on}" data-n="{n}" href="{ctx.href(ctx.site.task_page(d, t, k))}" title="{", ".join(bits)}">'
+                     f'<b>{esc(title)}</b><span>{"<br>".join(bits)}</span></a>')
     return f'<nav class="steps">{"".join(steps)}</nav>'
 
 
@@ -823,7 +1016,7 @@ def routes_block(ctx, b):
             f'<table class="tbl"><thead><tr><th>경로</th><th>기능</th><th>파일</th><th>시트</th><th>API</th></tr></thead><tbody>{trs}</tbody></table>')
 
 
-def sot_map(ctx, d, only=None):
+def sot_map(ctx, d, only=None, show_meta=True):
     """The domain's SOT map; with `only`, just the screens and rows whose IDs are in it."""
     dom = ctx.site.domains[d]
     sot = dom["screens"]
@@ -883,7 +1076,8 @@ def sot_map(ctx, d, only=None):
             variants = f'<h3>변형 축</h3><table class="tbl"><thead><tr><th>Figma 축</th><th>값</th><th>코드 속성</th><th>메모</th></tr></thead><tbody>{vrows}</tbody></table>'
         land = frame and (frame[0] > frame[1] or frame[0] > 700)
         if frame:
-            shot = (f'<div class="shot"><div class="fig" data-w="{frame[0]:g}" data-h="{frame[1]:g}"><img src="{esc(ctx.href(f"{d}/{s.get('image', '')}"))}" '
+            src = ctx.href(d + "/" + s.get("image", ""))
+            shot = (f'<div class="shot"><div class="fig" data-w="{frame[0]:g}" data-h="{frame[1]:g}"><img src="{esc(src)}" '
                     f'alt="{esc(s.get("title", ""))} Figma 화면">{"".join(pins)}</div></div>')
         else:
             shot = f'<div class="shot"><p class="note">구조 정보({esc(s.get("metadata", ""))})를 읽지 못했어요.</p></div>'
@@ -891,8 +1085,8 @@ def sot_map(ctx, d, only=None):
                      f'<p class="meta">Figma <code>{esc(s.get("figma", ""))}</code></p>{entry_html(ctx, s)}<div class="cols{" landscape" if land else ""}">{shot}<div>{variants}{tables}{off}</div></div>'
                      f'{api_boxes(ctx, s, only)}{param_boxes(ctx, s)}')
     chips = "".join(f"<span>{esc(k)} {v}</span>" for k, v in counts.items())
-    meta = " · ".join(x for x in (f"API <code>{esc(sot['api'])}</code>" if sot.get("api") else "",
-                                  f"기준 {esc(sot['base'])}" if sot.get("base") else "") if x)
+    meta = " · ".join(x for x in (f"API {ctx.rich(sot['api'])}" if sot.get("api") else "",
+                                  f"기준 {esc(sot['base'])}" if sot.get("base") else "") if x) if show_meta else ""
     return f'{f"<p class=meta>{meta}</p>" if meta else ""}{f"<div class=sum>{chips}</div>" if chips else ""}{"".join(parts)}' or '<p class="note">아직 SOT 맵이 없어요.</p>'
 
 
@@ -946,22 +1140,32 @@ def task_index(site, d, t, shared=None):
             continue
         if k == "grill":
             lis = grill_conclusion(ctx, task["stages"]["grill"], s)
+            body = f"<ul>{lis}</ul>" if lis else ""
         else:
-            lis = "".join(f"<li>{ctx.rich(c)}</li>" for c in page_conclusion(task, keys)) or "<li>아직 없어요.</li>"
+            groups = [(STAGE_TITLE.get(x, x), task["stages"][x].get("conclusion") or []) for x in keys if x in task["stages"]]
+            groups = [g for g in groups if g[1]]
+            if len(groups) > 1:
+                body = "".join(f'<div class="cgroup"><h3>{esc(label)}</h3><ul>{"".join(f"<li>{ctx.rich(c)}</li>" for c in its)}</ul></div>'
+                               for label, its in groups)
+            else:
+                body = "<ul>" + ("".join(f"<li>{ctx.rich(c)}</li>" for c in page_conclusion(task, keys)) or "<li>아직 없어요.</li>") + "</ul>"
         cards.append(f'<section class="stage-card {s["status"]}"><h2><a href="{fname}"><span class="n">{n}</span>{esc(title)}</a>'
-                     f'<span class="st">{esc(plain_refs(s["summary"]))}</span></h2>{f"<ul>{lis}</ul>" if lis else ""}</section>')
-    meta = " · ".join(x for x in (feature_meta(ctx, task), esc(dom["info"].get("title", d)), esc(t), esc(task.get("type", "")),
-                                  f"<code>{esc(task['branch'])}</code>" if task.get("branch") else "") if x)
+                     f'<span class="st">{meta_spans(stage_bits(task, keys))}</span></h2><div class="cbody">{body}</div></section>')
+    meta = meta_spans([feature_meta(ctx, task), esc(dom["info"].get("title", d)), esc(t), esc(task.get("type", "")),
+                       f"브랜치 <code>{esc(task['branch'])}</code>" if task.get("branch") else ""])
     note = f'<p class="note">건너뛴 단계: {esc(", ".join(skipped))}. 필요해지면 그때 만들어요.</p>' if skipped else ""
     if task.get("followUps"):
-        rows = "".join(f'<tr><td>{esc(x.get("date", ""))}</td><td>{copy_marks(ctx.rich(x.get("text", "")))}</td>'
-                       f'<td>{" ".join(f"<code>{esc(p)}</code>" for p in x.get("files", []))}</td><td><code>{esc(x.get("sha", ""))}</code></td></tr>'
-                       for x in task["followUps"])
-        note += (f'<h2>후속 수정<small>작업이 끝난 뒤 이 작업의 파일을 고친 기록</small></h2><table class="tbl"><thead><tr>'
-                 f'<th>날짜</th><th>내용</th><th>파일</th><th>커밋</th></tr></thead><tbody>{rows}</tbody></table>')
+        note += f'<h2>후속 수정<small>작업이 끝난 뒤 이 작업의 파일을 고친 기록</small></h2><dl class="log">{"".join(follow_up(ctx, x) for x in task["followUps"])}</dl>'
     body = (f'<div class="head">{export_menu(ctx, d, t, shared)}<h1>{esc(task.get("title", t))}</h1><p class="meta">{meta}</p></div>{link_list(task.get("links"))}'
             f'{intent_section(ctx, task)}{unconfirmed_section(ctx, task)}{"".join(cards)}{note}')
     return shell(ctx, f"{t} {task.get('title', '')} · flow", nav_tree(ctx, d, t), body, shared=shared)
+
+
+def follow_up(ctx, x):
+    """One follow-up: date in its own column, the change, then which files and commit — each named, never a bare code cell."""
+    files = ", ".join(f"<code>{esc(p)}</code>" for p in x.get("files", []))
+    proof = meta_spans([f"파일 {files}" if files else "", f"커밋 <code>{esc(x['sha'])}</code>" if x.get("sha") else ""])
+    return f'<dt>{esc(x.get("date", ""))}</dt><dd>{copy_marks(ctx.rich(x.get("text", "")))}<small>{proof}</small></dd>'
 
 
 def needs_answer(q):
@@ -1005,7 +1209,8 @@ def grill_conclusion(ctx, stage, s):
             chip = ('<span class="k ans">답이 바뀜 · 반영 전</span>' if q.get("decision")
                     else '<span class="k ans">답 받음 · 반영 전</span>' if (q.get("answer") or {}).get("by") == "user"
                     else '<span class="k pend">답 대기</span>')
-            out.append(f'<li class="wait-q">{ctx.rich(f"[[{r["id"]}-{q["id"]}]]")} {ctx.rich(q.get("title", ""))}{chip}</li>')
+            ref = "[[" + r["id"] + "-" + q["id"] + "]]"
+            out.append(f'<li class="wait-q">{ctx.rich(ref)} {ctx.rich(q.get("title", ""))}{chip}</li>')
     return "".join(out)
 
 
@@ -1023,8 +1228,8 @@ def intent_section(ctx, task):
         basis = f'<span class="basis">{ctx.rich(it["basis"])}</span>' if it.get("basis") else ""
         lis.append(f'<li class="{esc(st)}"><span class="k {"done" if st == "confirmed" else "pend"}">{esc(INTENT_STATE.get(st, st))}</span>'
                    f'{ctx.rich(it.get("text", ""))}{basis}{f"<ul>{was}</ul>" if was else ""}</li>')
-    return (f'<section class="intent-card"><h2>이 기능의 의도<small>무엇을 위해 만드는지 · 답을 받을 때마다 고쳐 써요</small></h2>'
-            f'<ul>{"".join(lis)}</ul></section>')
+    return (f'<h2>이 기능의 의도<small>무엇을 위해 만드는지 · 답을 받을 때마다 고쳐 써요</small></h2>'
+            f'<ul class="intent">{"".join(lis)}</ul>')
 
 
 def question_card(ctx, r, q):
@@ -1043,7 +1248,7 @@ def question_card(ctx, r, q):
     ctxl = "".join(f'<li><b>{esc(k)}</b><span>{copy_marks(ctx.rich(v))}</span></li>' for k, v in q.get("context", []))
     ctxl = f'<ul class="q-ctx">{ctxl}</ul>' if ctxl and not ctx.site.hidden("field", "context") else ""
     said = f'<div class="said">{ctx.rich(q["said"])}</div>' if q.get("said") and not ctx.site.hidden("field", "said") else ""
-    intent = f'<div class="intent"><b>왜 묻나요</b>{ctx.rich(q["intent"])}</div>' if q.get("intent") else ""
+    intent = f'<p class="q-why">{ctx.rich(q["intent"])}</p>' if q.get("intent") else ""
     body = f'<div>{ctx.rich(q["body"])}</div>' if q.get("body") and not ctx.site.hidden("field", "body") else ""
     to = q.get("to") or []
     to = [to] if isinstance(to, str) else to
@@ -1064,9 +1269,12 @@ def question_card(ctx, r, q):
     follow_fld = ("" if ctx.site.hidden("field", "followUp") else
                   f'<label class="fld"><span>되묻기</span><textarea data-f="followUp" placeholder="되묻고 싶은 것">{esc(a.get("followUp", ""))}</textarea></label>')
     rs = q.get("reason") or {}
-    reason = (f'<div class="reason"><b>고른 이유 · {esc(REASON_BY.get(rs.get("by"), rs.get("by", "")))}</b>{ctx.rich(rs.get("text", ""))}</div>'
+    by = REASON_BY.get(rs.get("by"), rs.get("by", ""))
+    reason = (f'<div class="reason"><b>{" · ".join(x for x in ("의도", esc(by)) if x)}</b>{ctx.rich(rs.get("text", ""))}</div>'
               if rs.get("text") else "")
-    decision = (f'<div class="decision"><b>결정</b>{ctx.rich(q["decision"])}{reason}<div class="applied">반영한 곳: {ctx.rich(q.get("appliedTo", ""))}</div></div>'
+    decided = "".join(f"<li>{ctx.rich(x)}</li>" for x in decision_lines(q.get("decision")))
+    applied = f'<div class="applied">반영한 곳: {ctx.rich(q["appliedTo"])}</div>' if q.get("appliedTo") else ""
+    decision = (f'<div class="decision"><b>결정</b><ul class="decided">{decided}</ul>{reason}{applied}</div>'
                 if q.get("decision") else "")
     form = (f'{said}{body}<div class="rec-line"><b>추천</b>{ctx.rich(q.get("recommendation", ""))}</div>'
             f'<div class="q-grid{" has-live" if live else ""}"><div><div class="opts">{radios}</div>{below}{copy_fld}'
@@ -1134,7 +1342,7 @@ def screen_refs(ctx, task):
     full = f'<a href="{ctx.href(ctx.site.domain_page(ctx.domain))}">도메인 SOT 맵 전체</a>'
     if not seen:
         return f"<h2>SOT 맵</h2><p>이 작업이 가리키는 행이 아직 없어요. {full}</p>"
-    return f'<p class="meta">이 작업이 가리키는 화면과 행만 보여요 · {full}</p>{sot_map(ctx, ctx.domain, seen)}'
+    return sot_map(ctx, ctx.domain, seen, show_meta=False)
 
 
 def page_conclusion(task, keys):
@@ -1153,17 +1361,27 @@ def unconfirmed_section(ctx, task):
         return ctx.rich(f"[[{i}]]") if ITEM_ID.match(i) else f"<code>{esc(i)}</code>"
     if u["inferred"]:
         lis.append(f'<li><span class="k pend">추정</span> {" ".join(ref(i) for i in u["inferred"])}</li>')
-    lis += [f'<li><span class="k out">모름</span> {ref(i)} — {esc(why)}</li>' for i, why in u["unknown"]]
-    return (f'<h2>사람 확인 없이 남은 것<small>사람이 보기 전에 Claude가 대화 · 코드로 채운 것과, 아무도 알 수 없어 비운 것</small></h2>'
-            f'<ul class="check">{"".join(lis)}</ul>')
+    def where(i):
+        m = re.fullmatch(r"(\w[\w:-]*) · ([\w-]+)\.(.+)", i)
+        if not m:
+            return ref(i)
+        key, pid, field = m.groups()
+        ext = ((task.get("stages") or {}).get(key, {}).get("ext") or {}).get(pid) or {}
+        fields = [f for f in ext if f not in ("title", "unknown", "inferred")] + list(ext.get("unknown") or {})
+        name = esc(str(ext.get("title") or pid)) + (f" · {esc(field)}" if len(set(fields)) > 1 else "")
+        return f"{esc(STAGE_TITLE.get(key, key))} 단계 붙임 「{name}」"
+    lis += [f'<li><span class="k out">모름</span> {where(i)} — {esc(why)}</li>' for i, why in u["unknown"]]
+    return (f'<section class="unconfirmed"><h2>사람 확인 없이 남은 것<small>사람이 보기 전에 Claude가 대화 · 코드로 채운 것과, 아무도 알 수 없어 비운 것</small></h2>'
+            f'<ul class="check">{"".join(lis)}</ul></section>')
 
 
-def attached(ctx, key, st):
+def attached(ctx, key, st, skip_empty=False):
     """Everything attached to a core stage — stages.<key>.ext.<id> — whoever attached it. The title and
     field names come from the task itself, so a teammate without the attaching person's settings reads it
     the same way; the settings only add the fields still missing."""
     ext_all = st.get("ext") if isinstance(st.get("ext"), dict) else {}
-    mine = {a["plugin"]: a for a in ctx.site.workflow["attach"] if a["stage"] == key}
+    task = ctx.site.domains[ctx.domain]["tasks"][ctx.task]
+    mine = {a["plugin"]: a for a in workflow.attach_for(task, ctx.site.workflow["attach"]) if a["stage"] == key}
     out = ""
     for pid in list(dict.fromkeys([*mine, *ext_all])):
         ext = ext_all.get(pid) if isinstance(ext_all.get(pid), dict) else {}
@@ -1172,11 +1390,20 @@ def attached(ctx, key, st):
         inferred = set(ext.get("inferred") or [])
         names = list(dict.fromkeys((a["fields"] if a else []) + [k for k in ext if k not in ("title", "unknown", "inferred")]
                                    + list(unknown)))
-        rows = []
+        if skip_empty and not any(f in ext for f in names):
+            continue
+        rows, shown = [], ""
         for f in names:
             if f in ext:
                 v = ext[f]
                 val = esc(v) if isinstance(v, (str, int, float)) else f"<code>{esc(json.dumps(v, ensure_ascii=False))}</code>"
+                if isinstance(v, str) and re.match(r"^[\w./-]+\.html$", v) and ".." not in v.split("/") \
+                        and (ctx.site.domains[ctx.domain]["dir"] / v).exists():
+                    shown += diagram(ctx, {"src": v, "height": 760})
+                    continue
+                if isinstance(v, str) and IMAGE.match(v):
+                    shown += f'<img class="attach-img" src="{esc(ctx.href(f"{ctx.domain}/{v}") if not v.startswith("http") else v)}" alt="{esc(f)}">'
+                    continue
                 tag = ' <span class="k pend">추정</span>' if f in inferred else ""
             elif f in unknown:
                 val, tag = "", f' <span class="k out">모름 · {esc(unknown[f])}</span>'
@@ -1184,9 +1411,45 @@ def attached(ctx, key, st):
                 val, tag = '<span class="note">아직 없어요</span>', ""
             rows.append(f"<tr><td><code>{esc(f)}</code></td><td>{val}{tag}</td></tr>")
         title = str(ext.get("title") or (a and a["title"]) or pid)
-        out += (f'<h2>붙임 · {esc(title)}<small>{esc(pid)} · stages.{esc(key)}.ext.{esc(pid)}</small></h2>'
-                f'<table class="tbl"><tbody>{"".join(rows) or "<tr><td>아직 없어요</td></tr>"}</tbody></table>')
+        table = f'<table class="tbl"><tbody>{"".join(rows)}</tbody></table>' if rows else ""
+        out += f'<h2>붙임 · {esc(title)}</h2>{shown}{table or ("" if shown else "<p class=note>아직 없어요</p>")}'
     return out
+
+
+def meta_spans(bits):
+    """Facts under a title, apart by space — a dot between them reads as one chain of keywords."""
+    return "".join(f"<span>{b}</span>" for b in bits if b)
+
+
+def stage_bits(task, keys):
+    out = []
+    for k in keys:
+        st = (task.get("stages") or {}).get(k)
+        if not isinstance(st, dict):
+            continue
+        state = stage_state(task, k)
+        if k == "grill":
+            out.append(esc(state["summary"]))
+            continue
+        out.append(esc(plain_refs(st.get("summary", ""))))
+        total, ticked = checklist_count(st)
+        if total:
+            out.append(f"체크 {ticked}/{total}")
+    return out
+
+
+def stage_blocks(ctx, key, st):
+    """A stage's blocks and attachments. A slot marked `gate` (05's D checklist) and the attachments fold
+    into one closed section at the bottom, so the page itself reads as the PR."""
+    kind = ctx.site.domains[ctx.domain]["tasks"][ctx.task].get("type") if ctx.task else None
+    gate = [b for b in st.get("blocks", []) if (schema.slot_of(key, b.get("slot"), kind) or {}).get("gate")]
+    if not gate:
+        return blocks(ctx, st) + attached(ctx, key, st)
+    rest = blocks(ctx, {**st, "blocks": [b for b in st["blocks"] if b not in gate]})
+    items = [it for b in gate for it in b.get("items", [])]
+    done = sum(1 for it in items if it.get("done"))
+    inner = "".join(checklist(ctx, {**b, "title": ""}) for b in gate) + attached(ctx, key, st, skip_empty=True)
+    return rest + f'<details class="gate"><summary>완료 점검 {done}/{len(items)}</summary>{inner}</details>'
 
 
 def stage_page(site, d, t, page, n, shared=None):
@@ -1198,15 +1461,17 @@ def stage_page(site, d, t, page, n, shared=None):
     if page == "grill":
         body = grill_body(ctx, stages["grill"], s) + attached(ctx, "grill", stages["grill"])
     else:
-        body = conclusion(ctx, s["status"], page_conclusion(task, keys))
-        body += "".join(blocks(ctx, stages[k]) + attached(ctx, k, stages[k]) for k in keys if k in stages)
+        groups = [(STAGE_TITLE.get(k, k), stages[k].get("conclusion") or []) for k in keys if k in stages]
+        body = conclusion(ctx, s["status"], groups=groups)
+        body += "".join(stage_blocks(ctx, k, stages[k]) for k in keys if k in stages)
         if "screen" in stages and "screen" in keys:
             part = f'<h2 class="part">{esc(STAGE_TITLE["screen"])}</h2>' if any(k in stages for k in keys if k != "screen") else ""
             body += part + screen_refs(ctx, task)
     head = (f'<div class="head">{export_menu(ctx, d, t, shared)}<h1><span class="n {s["status"]}">{n}</span>{esc(title)}</h1>'
-            f'<p class="meta">{" · ".join(x for x in (feature_meta(ctx, task), esc(task.get("title", t)), esc(t), esc(plain_refs(s["summary"]))) if x)}</p></div>')
+            f'<p class="meta">{meta_spans([feature_meta(ctx, task), esc(task.get("title", t)), esc(t)] + stage_bits(task, keys))}</p></div>')
     return shell(ctx, f"{n} {title} · {task.get('title', t)}", nav_tree(ctx, d, t, page), head + body,
-                 wide="screen" in keys and "screen" in stages, answers=answers_data(site, d, t), shared=shared)
+                 wide="screen" in keys and "screen" in stages, answers=answers_data(site, d, t), shared=shared,
+                 kind="grill" if page == "grill" else None)
 
 
 # ---------------------------------------------------------------- feature page
@@ -1333,6 +1598,90 @@ def feature_page(site, fid):
 
 # ---------------------------------------------------------------- build
 
+SEARCH_FILE = "flow-search.js"
+_BADGE = re.compile(r'<span class="k [a-z- ]+">([^<]+)</span>')
+
+
+def flat_text(value):
+    if isinstance(value, (list, tuple)):
+        return " ".join(flat_text(x) for x in value)
+    if isinstance(value, dict):
+        return " ".join(flat_text(x) for x in value.values())
+    return str(value if value is not None else "")
+
+
+def search_text(value):
+    raw = flat_text(value)
+    text = html.unescape(plain(plain_refs(_MD_LINK.sub(r"\1", re.sub(r"<br\s*/?>", " ", raw)))))
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def search_badges(value):
+    raw = flat_text(value)
+    return sorted({m.group(1).split(" ")[0] if m.group(1).split(" ")[0] in ("Pass", "Fail", "Partial", "Blocked", "N/T", "N/A")
+                   else m.group(1) for m in _BADGE.finditer(raw)})
+
+
+def search_index(site):
+    """Every searchable thing → one entry: kind, title, where, link from the docs root, text, badges."""
+    out = []
+
+    scope = ""
+
+    def add(kind, title, where, url, text="", badges=None):
+        out.append({"k": kind, "t": title, "w": where, "u": url, "x": text[:4000], "b": badges or [], "s": scope})
+
+    for d, dom in site.domains.items():
+        dname = dom["info"].get("title") or d
+        add("도메인", dname, "", site.domain_page(d))
+        for t, task in dom["tasks"].items():
+            scope = f"{d}/{t}"
+            tname = task.get("title") or t
+            add("작업", f"{t} {tname}", dname, site.task_page(d, t), search_text(task.get("intent", "")))
+            for key, st in (task.get("stages") or {}).items():
+                if not isinstance(st, dict) or key not in [k for _, _, _, keys in task_pages(task) for k in keys]:
+                    continue
+                page = site.task_page(d, t, key)
+                sname = st.get("title") or STAGE_TITLE.get(key, key)
+                where = f"{dname} › {tname} › {sname}"
+                add("단계", sname, f"{dname} › {tname}", page, search_text(st.get("conclusion", [])),
+                    search_badges(st.get("conclusion", [])))
+                for b in st.get("blocks", []):
+                    bt = b.get("title", "")
+                    if b.get("type") == "table":
+                        cols = model_labels(b)
+                        for r in b.get("rows", []):
+                            rid = row_id(r) if b.get("rowIds") else None
+                            head = search_text(r[0]) if r else ""
+                            body = " · ".join(f"{c} {search_text(x)}" for c, x in zip(cols[1:], r[1:]) if search_text(x))
+                            add("행" if rid else "표", f"{head}" + (f" {search_text(r[1])[:60]}" if len(r) > 1 and not rid else ""),
+                                f"{where} › {bt}", page + (f"#{rid}" if rid else ""), body,
+                                search_badges([verdict_badge(c, (b.get("verdicts") or {}).get(i)) for i, c in enumerate(r)]))
+                    elif b.get("type") == "checklist":
+                        for it in b.get("items", []):
+                            add("항목" if it.get("id") else "표", f"{it.get('id', '')} {search_text(it.get('title', ''))}".strip(),
+                                f"{where} › {bt}", page + (f"#{it['id']}" if it.get("id") else ""),
+                                search_text(it.get("rows", [])), search_badges(it))
+                    elif b.get("type") == "text" and b.get("html"):
+                        add("글", bt, where, page, search_text(b["html"]), search_badges(b["html"]))
+                    elif b.get("type") == "quote":
+                        for it in b.get("items", []):
+                            add("인용", search_text(it.get("source", "") or bt), f"{where} › {bt or '인용'}", page, search_text(it))
+                for r in st.get("rounds") or []:
+                    for q in r.get("questions") or []:
+                        tag = f"{r.get('id')}-{q.get('id')}"
+                        body = [q.get("intent", ""), decision_text(q.get("decision")), (q.get("reason") or {}).get("text", ""),
+                                q.get("appliedTo", ""), q.get("recommendation", "")]
+                        add("질문", f"{tag} {search_text(q.get('title', ''))}", where, f"{page}#{tag}", search_text(body))
+            scope = ""
+    return out
+
+
+def search_file(site):
+    data = json.dumps(search_index(site), ensure_ascii=False).replace("</", "<\\/")
+    return f"/* flow search index, generated by flow — {GENERATOR} */\nwindow.FLOW_SEARCH = {data};\n"
+
+
 def render_all(docs):
     """→ {path relative to docs: html} for every page the JSON defines."""
     import share
@@ -1350,6 +1699,7 @@ def render_all(docs):
             for n, (page, _, _, keys) in enumerate(task_pages(task), 1):
                 if any(k in (task.get("stages") or {}) for k in keys) and not site.hidden("page", page):
                     pages[site.task_page(d, t, page)] = stage_page(site, d, t, page, n, shared)
+    pages[SEARCH_FILE] = search_file(site)
     legacy = legacy_files(site)
     for rel in legacy:
         if rel.endswith(".md"):
@@ -1405,6 +1755,7 @@ def ignore_lines(site):
         lines += [f"/{d}/index.html", f"/{d}/*/", f"!/{d}/tasks/", f"!/{d}/images/", f"!/{d}/diagrams/", f"!/{d}/verify/", f"/{d}/diagrams/.receipts/"]
     lines.append(f"/{feat.FEATURES}/*/index.html")
     lines.append("*.md.html")
+    lines.append(f"/{SEARCH_FILE}")
     return lines
 
 

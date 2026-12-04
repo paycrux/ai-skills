@@ -35,6 +35,17 @@ PAGE_OF = {k: page for page, _, _, keys in CORE_PAGES for k in keys}
 CUSTOM = {}
 
 
+
+def decision_lines(value):
+    """A question's decision as a list of decided points: written as a list, or split per sentence."""
+    if isinstance(value, list):
+        return [str(x).strip() for x in value if str(x).strip()]
+    return [x for x in re.split(r"(?<=[.!?])\s+(?=\S)", str(value or "").strip()) if x]
+
+
+def decision_text(value):
+    return " ".join(decision_lines(value))
+
 def apply_workflow(custom=(), labels=None):
     """Rebuild the live catalog. custom: [{"key", "title", "after"}] in plugin order."""
     labels = labels or {}
@@ -98,6 +109,8 @@ KIND = {
 }
 ITEM_ID = re.compile(r"^(S\d+|X\d+|R\d+(-Q\d+)?|P\d+(-[A-Za-z0-9]+)?|C\d+(-\d+)?|[BVDLE]\d+)$")
 REF = re.compile(r"\[\[([^\]\s]+)\]\]")
+# A table block with "rowIds": true names each row by its first cell (IL-1, W2), so [[IL-1]] can point at it.
+ROW_ID = re.compile(r"^[A-Za-z][A-Za-z0-9]*(-[A-Za-z0-9]+)*$")
 RESERVED_TASK_IDS = {"tasks", "images", "diagrams", "verify", "index"}
 DEFAULT_OPTIONS = [{"value": "yes", "label": "추천대로"}, {"value": "no", "label": "다르게"}]
 UNSURE = {"value": "unsure", "label": "더 설명해줘"}
@@ -147,10 +160,18 @@ def task_files(domain_dir):
     return sorted((Path(domain_dir) / "tasks").glob("*.json"))
 
 
-def stage_skeleton(key):
+QA_TYPE = "통합 테스트"
+TASK_TYPES = ("기능 개발", "기능 수정", "버그 수정", QA_TYPE)
+
+
+def stage_skeleton(key, kind=None):
+    if kind == QA_TYPE and key in ("plan", "verify"):
+        # An integration test fills its own slots (schema.TYPE_SLOTS); nothing is pre-made.
+        return {"status": "now" if key == "plan" else "wait", "summary": "작성 중" if key == "plan" else "검증 전",
+                "conclusion": [], "blocks": []}
     if key == "plan":
         return {"status": "now", "summary": "작성 중", "conclusion": [],
-                "blocks": [{"type": "quote", "title": "기획서 발췌", "items": []}, {"type": "text", "title": "디자인", "html": ""}]}
+                "blocks": [{"slot": "sources", "type": "quote", "items": []}]}
     if key == "screen":
         return {"status": "wait", "summary": "시작 전", "conclusion": []}
     if key == "grill":
@@ -159,11 +180,11 @@ def stage_skeleton(key):
         return {"status": "wait", "summary": "계획 작성 전", "conclusion": [], "blocks": []}
     if key == "verify":
         return {"status": "wait", "summary": "검증 전", "conclusion": [],
-                "blocks": [{"type": "checklist", "title": "화면 밖 상태 확인", "items": []},
-                           {"type": "checklist", "title": "버그", "items": []}]}
+                "blocks": [{"slot": "states", "type": "checklist", "title": "화면 밖 상태 확인", "items": []},
+                           {"slot": "bugs", "type": "checklist", "title": "버그", "items": []}]}
     if key == "release":
         return {"status": "wait", "summary": "배포 전", "conclusion": [],
-                "blocks": [{"type": "checklist", "title": "배포", "items": [
+                "blocks": [{"slot": "deploy", "type": "checklist", "title": "배포", "items": [
                     {"id": "L1", "title": "배포 환경(dev · stg)에 반영됨", "done": False},
                     {"id": "L2", "title": "배포된 화면에서 주요 상태를 확인함", "done": False},
                     {"id": "L3", "title": "Jira 이슈를 완료 상태로 옮김 — 사람이 옮길 것이면 결론에 기록", "done": False}]}]}
@@ -173,13 +194,12 @@ def stage_skeleton(key):
     if key != "done":
         return {"status": "wait", "summary": "시작 전", "conclusion": [], "blocks": []}
     return {"status": "wait", "summary": "리뷰 전", "conclusion": [],
-            "blocks": [{"type": "checklist", "title": "PR 전", "items": [
+            "blocks": [{"slot": "pr", "type": "checklist", "title": "PR 전", "items": [
                 {"id": "D1", "title": "SOT 맵 근거를 실제 코드 파일:줄로 바꿈", "done": False},
                 {"id": "D2", "title": "남은 Computed · 계산 행을 서버 · 기획 요청으로 정리", "done": False},
                 {"id": "D3", "title": "<code>/code-review</code> — 크리티컬한 지적을 고침", "done": False},
                 {"id": "D4", "title": "고친 뒤 typecheck · lint · test 다시 통과 (04 검증이 있으면 그것도 완료)", "done": False},
-                {"id": "D5", "title": "PR — <code>/git-pr</code>로 만들거나, 안 만들면 결론에 기록", "done": False}]},
-                {"type": "text", "title": "서버 · 기획에 요청할 것", "html": "없어요"}]}
+                {"id": "D5", "title": "PR — <code>/git-pr</code>로 만들거나, 안 만들면 결론에 기록", "done": False}]}]}
 
 
 # ---------------------------------------------------------------- stage state
@@ -335,6 +355,13 @@ def walk_refs(node, owner, visit):
                 walk_refs(v, here, visit)
 
 
+def local_row(raw, domain, task, t, item, has_task, has_item):
+    """A bare [[IL-1]] that names no task but a row of this task → (task, item); otherwise unchanged."""
+    if item is None and task and "/" not in raw and "#" not in raw and not has_task(domain, t) and has_item(domain, task, raw):
+        return task, raw
+    return t, item
+
+
 def parse_ref(raw, domain, task):
     """[[raw]] seen inside (domain, task) → (domain, task or None, item or None)."""
     item = raw
@@ -350,6 +377,56 @@ def parse_ref(raw, domain, task):
     return domain, task, item
 
 
+def row_id(row):
+    rid = plain(row[0]).strip() if row else ""
+    return rid if ROW_ID.match(rid) else None
+
+
+def column_groups(block):
+    """Valid header groups of a table block → [(first column index, span, title)]."""
+    n = len(block.get("columns", []))
+    out, taken = [], set()
+    for g in block.get("groups") or []:
+        if not isinstance(g, dict):
+            return []
+        start, span, title = g.get("from"), g.get("span"), g.get("title")
+        if not (isinstance(start, int) and isinstance(span, int) and isinstance(title, str) and title
+                and not isinstance(start, bool) and not isinstance(span, bool)
+                and 0 <= start and span >= 2 and start + span <= n):
+            return []
+        cells = set(range(start, start + span))
+        if cells & taken:
+            return []
+        taken |= cells
+        out.append((start, span, title))
+    return sorted(out)
+
+
+def column_labels(block):
+    """Each column's full name: a grouped column reads "group column" (결과 iOS)."""
+    cols = list(block.get("columns", []))
+    for start, span, title in column_groups(block):
+        for i in range(start, start + span):
+            cols[i] = f"{title} {cols[i]}"
+    return cols
+
+
+def table_rows(block):
+    """The rows a rowIds table makes addressable → [(row ID, preview node)]."""
+    if not (isinstance(block, dict) and block.get("type") == "table" and block.get("rowIds")):
+        return []
+    cols = column_labels(block)
+    grouped = {i for start, span, _ in column_groups(block) for i in range(start, start + span)}
+    head = next((i for i in range(1, len(cols)) if i not in grouped), 1)
+    out = []
+    for r in block.get("rows", []):
+        rid = row_id(r)
+        if rid:
+            out.append((rid, {"id": rid, "title": plain(r[head]) if len(r) > head else "",
+                              "rows": [[c, x] for i, (c, x) in enumerate(zip(cols, r)) if i not in (0, head)]}))
+    return out
+
+
 def task_items(task):
     """Every addressable ID in a task → (stage key, node)."""
     out = {}
@@ -358,6 +435,8 @@ def task_items(task):
         if isinstance(node, dict):
             if isinstance(node.get("id"), str) and ITEM_ID.match(node["id"]):
                 out.setdefault(node["id"], (key, node))
+            for rid, row in table_rows(node):
+                out.setdefault(rid, (key, row))
             for k, v in node.items():
                 if k != "ext":
                     visit(v, key)

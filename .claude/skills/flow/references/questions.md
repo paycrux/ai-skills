@@ -23,9 +23,9 @@ question was protecting and what the person wanted when they picked an answer. T
 
 | Field | Written by | What it says |
 |---|---|---|
-| question `intent` | Claude, when writing the question | Why this question was chosen: what it decides for the end user, and what goes wrong on screen if we guess. One or two sentences. Required. |
+| question `intent` | Claude, when writing the question | Why this question was chosen: what it decides for the end user, and what goes wrong on screen if we guess. One or two sentences. Required. The card shows it as a plain line right under the question title, with no label. |
 | `answer.why` | the person, in the page's 이렇게 고른 이유 field | Their reason, in their words. |
-| question `reason` | Claude, with the decision | `{"text": "…", "by": "user|recommended|plan|backend|inferred"}` — the chooser's intent, not Claude's rationale. |
+| question `reason` | Claude, with the decision | `{"text": "…", "by": "user|recommended|plan|backend|inferred"}` — the chooser's intent, not Claude's rationale. The card labels it 의도. |
 | task `intent` | Claude | What the feature is for — the end of every round's reading. See below. |
 
 Reading intent out of an answer:
@@ -149,7 +149,7 @@ Other mock shapes: `{"toast": "선물 발송이 완료되었어요."}`,
       "copy": {"label": "<what to type>", "placeholder": "<example>"},
       "preview": {"copy": {"banner": {"body": "{copy}"}}, "a": {"toast": "<copy>"}},
       "answer": {"choice": "a", "why": "", "copy": "", "note": "", "followUp": ""},
-      "decision": "<full sentences: what was decided and why>",
+      "decision": ["<one decided point>", "<another decided point>"],
       "reason": {"text": "<the chooser's intent, quoted or inferred>", "by": "user"},
       "appliedTo": "<every place it changed: [[S8]], [[P2-2]]>"
     }]
@@ -178,9 +178,10 @@ When the user says they answered ("답 썼어") or copied ("복사했어"):
    page was opened in Safari (ask for 답 복사).
    Then `flow.py changes <docs>/<domain>` lists every answer and tick with what each needs.
 2. For each line:
-   - **new answer** → write `decision` as sentences a person can read: what was decided, why, and
-     what it costs. Never a dotted list of keywords (`A · B · C`) — that reads only to whoever wrote
-     it. Write `reason` from `answer.why`, from the recommendation when the recommended option was
+   - **new answer** → write `decision` as a list of decided points, one point per entry, each a short
+     line a person can read on its own: what was decided and what it costs (`"터미널은 한도에 세지 않아요"`).
+     Never prose, and never a dotted string of keywords (`A · B · C`) inside one entry. The why goes in
+     `reason`, not here. A decision written earlier as one string is shown split per sentence. Write `reason` from `answer.why`, from the recommendation when the recommended option was
      picked without one, or infer it (§ Intent). Then apply it where it belongs and
      record that in `appliedTo`:
      a SOT row → change `kind`, rewrite `rule`/`note` and cite the question (`[[APP-452#R1-Q2]]`);

@@ -129,6 +129,9 @@ exist in another frame, features cut from scope. These rows become the 04 verifi
   every existing reference valid. The pin shows the number.
 - `field`, `rule`, `note` accept inline HTML (`<code>`). Write `rule` and `note` as sentences a
   reader can follow without the code — the decision rules in `SKILL.md` apply.
+- The column is headed 서버 필드, so a bare `<code>` there reads as a server response field. When the
+  value comes from anywhere else — app state, a hook, local storage, a daemon — name the source in front
+  of it: `앱 훅 <code>useWorkspacePrefs</code>`, `localStorage 키 <code>…</code>`.
 - A decided `pending` row changes `kind`, and its `note` cites the decision: `… ([[APP-452#R1-Q2]])`.
 - The task's `screen` stage conclusion names the rows it added or changed. The domain page lists under
   each row which task items cite it — that is the history of the row.

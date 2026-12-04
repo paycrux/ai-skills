@@ -7,7 +7,7 @@ import mimetypes
 import re
 from pathlib import Path
 
-from model import DEFAULT_OPTIONS, REF, parse_ref, plain, read_json
+from model import DEFAULT_OPTIONS, REF, decision_text, parse_ref, plain, read_json
 from render import (FONTS, Ctx, Site, asset, blocks, cases, copy_marks, esc, heading, safe_html, mock_theme, mocks_html,
                     needs_answer, question_homes)
 
@@ -136,7 +136,7 @@ def q_html(ctx, n, q, who, word):
         mock = (q.get("preview") or {}).get(q.get("recommended", "yes"))
         if mock:
             preview = f'<div class="sq-preview"><div class="ui-kind">제안대로라면</div>{mocks_html(ctx, mock if isinstance(mock, list) else [mock])}</div>'
-    intent = f'<div class="intent"><b>왜 묻나요</b>{ctx.rich(q["intent"])}</div>' if q.get("intent") else ""
+    intent = f'<dl class="qf why"><dt>왜 묻나요</dt><dd>{ctx.rich(q["intent"])}</dd></dl>' if q.get("intent") else ""
     return (f'<section class="sq"><h3>{word} {n}. {ctx.rich(q.get("title", ""))}</h3>{intent}{ctxl}{body}'
             f'<div class="rec-line"><b>제안</b>{ctx.rich(q.get("recommendation", ""))}</div>'
             f'<ol class="sq-opts">{opts}</ol>{preview}<p class="note">답과 함께, 그렇게 정하시는 이유도 한 줄 적어 주세요.</p></section>')
@@ -167,7 +167,7 @@ def to_html(site, d, task, who):
             parts.append(f'<h2>요청할 것</h2><div>{"".join(cards.values())}</div>')
         done = decided_items(stage, who)
         if done:
-            lis = "".join(f'<li><b>{ctx.rich(q.get("title", ""))}</b><div>{ctx.rich(q["decision"])}</div></li>' for r, q in done)
+            lis = "".join(f'<li><b>{ctx.rich(q.get("title", ""))}</b><div>{ctx.rich(decision_text(q["decision"]))}</div></li>' for r, q in done)
             parts.append(f'<h2>이미 정한 것</h2><ul class="sq-done">{lis}</ul>')
     if diagrams(task):
         parts.insert(0, blocks(ctx, {"blocks": diagrams(task)}))
