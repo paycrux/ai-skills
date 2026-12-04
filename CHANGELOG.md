@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.13.13] - 2026-12-04
+
+### Added
+
+- `flow` 회귀 시험 `scripts/regress.py`: `--agent claude|codex|cursor` 옵션 추가. Codex는 `codex exec`, Cursor는 `cursor-agent -p`(없으면 `agent -p`)로 사례를 돌림. 기본값은 `claude`이고 지금 동작은 그대로임. `--model`은 고른 도구에 넘김
+- 사례를 돌리기 전에 도구와 그 도구가 읽을 flow 스킬이 있는지 확인함. 없으면 설치 방법을 알려 주고 exit 1로 끝남
+- Codex와 Cursor는 비용을 알려 주지 않아서 사례별 비용과 합계를 "모름"으로 출력함
+
 ## [0.13.12] - 2026-12-04
 
 ### Changed
