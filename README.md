@@ -419,5 +419,6 @@ PR 본문 구성:
 └── rules/
     ├── react-typescript.md
     ├── frontend-design.md
-    └── writing.md
+    ├── writing.md
+    └── writing-check/     # writing_check.py (writing.md의 패턴 규칙 검사), test_writing_check.py
 ```

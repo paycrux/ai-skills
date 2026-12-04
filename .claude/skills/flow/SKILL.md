@@ -448,8 +448,8 @@ one file to attach) is written only when asked:
 
 Write for a reader who has not implemented this feature and does not share your context:
 background before conclusion, no unexplained internal term, one clear line instead of a paragraph
-they skip, no filler (전반적으로, ~등을 개선, 안정성 향상), and what actually is rather than what
-was intended. Full rules: `<skill>/../../rules/writing.md`.
+they skip, no filler (전반적으로, ~등을 개선, 안정성 향상), what actually is rather than what
+was intended, and short plain sentences with one fact each. Full rules: `<skill>/../../rules/writing.md`.
 
 This applies to chat and to every sentence in the JSON — conclusions, decisions, `rule` and `note`.
 Sentences are written after the facts sit in their slots (Rules: **Format first**).
@@ -461,7 +461,7 @@ Chat messages at a stop are two or three lines plus what the user should do; the
 
 Every sentence in the document follows a controlled style adapted from ASD-STE100 (Simplified
 Technical English, the controlled language of aerospace maintenance manuals), applied about 80% of the
-way. This covers every slot: conclusions, table cells, `text` blocks, question `body` and
+way. It is `rules/writing.md` rule 10 applied to flow documents. This covers every slot: conclusions, table cells, `text` blocks, question `body` and
 `recommendation`, decisions, `rule` and `note`. Quotes in `sources` and `said` stay verbatim.
 
 - **One fact per sentence.** Do not chain facts with `~이고`, `~하며`, `~해서` or commas. End the
