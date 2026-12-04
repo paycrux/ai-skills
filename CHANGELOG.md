@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.13.12] - 2026-12-04
+
 ### Changed
 
 - `rules/writing.md`: dotfiles 원본과 다시 맞춤. 그동안 빠져 있던 검사 안내, 9번(범위는 `–`), 데이터 보고서 · Slack 초안 · 고쳐 쓰기 절이 들어옴. 이 사본이 낡아서 `install.sh`가 `~/.claude/rules`의 새 규칙을 옛 판으로 덮고 있었음
