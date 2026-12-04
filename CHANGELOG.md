@@ -6,10 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.13.12] - 2026-12-04
+
 ### Changed
 
+- `rules/writing.md`: dotfiles 원본과 다시 맞춤. 그동안 빠져 있던 검사 안내, 9번(범위는 `–`), 데이터 보고서 · Slack 초안 · 고쳐 쓰기 절이 들어옴. 이 사본이 낡아서 `install.sh`가 `~/.claude/rules`의 새 규칙을 옛 판으로 덮고 있었음
+- `rules/writing.md`: 10번 규칙 추가. ASD-STE100을 80%쯤 따른 짧은 문장(한 문장에 사실 하나, 서술 15어절 · 지시 12어절 이하, 능동문, 한 용어에 한 뜻, 쉬운 말, 명사 셋까지, 절차는 명령형 한 동작). `/flow` 문장 규칙의 일반형이고, `flow` · `skill-creator` 요약에도 한 구절씩 반영
+- `rules/writing.md`: 한 화면을 넘거나 그림·비교가 있어야 이해되는 설명은 HTML 페이지로 만든다는 기준 추가(볼트 노트 · PR 본문 · 커밋 메시지 · Slack 초안 · CHANGELOG · 도구가 읽는 파일은 제 형식 유지)
+- `rules/writing.md`: 7번 규칙에 흐름 · 상태 · 셋 이상의 관계는 글 대신 Mermaid 그림으로 그린다는 기준 추가(Slack 초안 제외)
 - `rules/react-typescript.md`: 바깥 글 "The Big List of Slop"의 슬롭 패턴을 규칙으로 더함. 방금 한 작업의 결과를 다시 검사하지 않고 보장은 타입에 담음. `extra?: Record<string, unknown>` 같은 타입 없는 부수 값을 금지함. JSON · URL · HTML 같은 구조 형식은 정규식 대신 표준 API로 다룸. 한 번만 쓰는 클로저 · 헬퍼 · 타입은 그 자리에 둠. props `interface`와 `handleSubmit` 같은 핸들러는 예외임
 - `rules/react-typescript.md`: 저장소 언어 규칙에 맞춰 본문을 영어로 옮김. 규칙 내용은 그대로임
+
+### Added
+
+- `rules/writing-check/writing_check.py`: `writing.md`의 패턴 규칙 검사를 함께 배포함. 25어절이 넘는 문장(`long-sentence`)과 `~에 있어서` · `~되어지다` · `~을 진행하다` 같은 무거운 표현(`heavy-word`)을 새로 잡고, 인용(`>`) 안의 표를 표로 읽음
 
 ## [0.13.11] - 2026-12-04
 

@@ -136,7 +136,8 @@ Ask the user where to place the skill, then write all files.
 
 Write for a reader who has not implemented this feature and does not share your context: background
 before conclusion, no unexplained internal term, one clear line instead of a paragraph they skip, no
-filler (전반적으로, ~등을 개선, 안정성 향상), and what actually is rather than what was intended.
+filler (전반적으로, ~등을 개선, 안정성 향상), what actually is rather than what was intended, and short
+plain sentences with one fact each (ASD-STE100, about 80% of the way).
 
 Full rules: `${CLAUDE_SKILL_DIR}/../../rules/writing.md`.
 
