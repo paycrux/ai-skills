@@ -588,6 +588,9 @@ def valid_widths(b):
             and all(isinstance(x, (int, float)) and not isinstance(x, bool) and x > 0 for x in w))
 
 
+BODY_WIDTH, COL_FLOOR = 1056, 88
+
+
 def min_width(b):
     mw = b.get("minWidth")
     return mw if valid_widths(b) and isinstance(mw, int) and not isinstance(mw, bool) and mw > 0 else 0
@@ -604,7 +607,11 @@ def open_table(b):
             name += f"-m{min_width(b)}"
             rules += f".tbl.{name}{{min-width:{min_width(b)}px}}"
         cls += ["cols", name]
-        rules += "".join(f".tbl.{name} col:nth-child({i + 1}){{width:{p:g}%}}" for i, p in enumerate(pct))
+        # A narrow column holds a row ID or a reference at body size; at the usual 1056px body it would be
+        # thinner than one, so it gets a fixed floor. Browsers ignore max() on <col>; a px column with %
+        # siblings makes the % columns share what is left.
+        rules += "".join(f".tbl.{name} col:nth-child({i + 1}){{width:{COL_FLOOR}px}}" if p * BODY_WIDTH / 100 < COL_FLOOR
+                         else f".tbl.{name} col:nth-child({i + 1}){{width:{p:g}%}}" for i, p in enumerate(pct))
         cols = "<colgroup>" + "<col>" * len(pct) + "</colgroup>"
     if column_groups(b):
         cls.append("grouped")

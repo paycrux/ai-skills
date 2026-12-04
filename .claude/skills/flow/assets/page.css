@@ -15,8 +15,8 @@
   --gutter: 24px;
   --b: 6px;
   --lh: 24px;
-  --t-s: 13px; --t-b: 16px; --t-m: 20px; --t-l: 36px;
-  --l-s: 18px; --l-b: 24px; --l-m: 30px; --l-l: 48px;
+  --t-s: 13px; --t-h: 14px; --t-b: 16px; --t-m: 20px; --t-l: 36px;
+  --l-s: 18px; --l-h: 20px; --l-b: 24px; --l-m: 30px; --l-l: 48px;
   --mock-scrim: rgba(0, 0, 0, .4); --mock-surface: #ffffff; --mock-line: rgba(47, 49, 51, .16); --mock-ink: #17181a; --mock-ink-2: #474a4d;
   --mock-primary: #17181a; --mock-primary-ink: #ffffff; --mock-assist: #f2f2f2; --mock-toast: #000000; --mock-toast-ink: #ffffff; --mock-toast-bg: #e9ecef;
   --mock-banner-bg: #f7f7f8; --mock-banner-line: #e6e7e9; --mock-alert: #d92d20; --figma: #a259ff;
@@ -94,20 +94,22 @@ small { font-size: var(--t-b); line-height: var(--l-b); }
 .conclusion + :not(h2) { margin-top: calc(var(--lh) * 2); }
 /* a conclusion written as a label | value table (the integration test form): body size, label column bold */
 .conclusion li > table { font-size: var(--t-b); line-height: var(--l-b); }
+.conclusion table td { border: 0; }
 .conclusion li > table > tbody > tr > td { padding: 0 var(--lh) calc(var(--b) * 3) 0; }
 .conclusion li > table > tbody > tr > td:first-child { white-space: nowrap; width: 1%; }
 /* a small label | value table inside a cell, stacked: label line above its value */
 .page td table, .page td table tbody, .page td table tr, .page td table td { display: block; width: auto; min-width: 0; }
 .page td table { margin: var(--b) 0 0; }
 .page td table tr + tr { margin-top: calc(var(--b) * 2); }
-.page td table td { padding: 0; white-space: normal; font-size: var(--t-b); line-height: var(--l-b); }
+.page td table td { border: 0; padding: 0; white-space: normal; font-size: var(--t-b); line-height: var(--l-b); }
 .page td table td:first-child { font-size: var(--t-b); line-height: var(--l-b); color: var(--muted); }
 
 /* tables: rows apart by space and a shared top edge, no rules */
 table { width: 100%; border-collapse: collapse; font-size: var(--t-b); line-height: var(--l-b); }
-th { text-align: left; font-weight: 600; font-size: var(--t-b); line-height: var(--l-b); color: var(--muted); padding: 0 var(--lh) var(--b) 0; vertical-align: bottom; }
+th { text-align: left; font-weight: 600; font-size: var(--t-h); line-height: var(--l-h); color: var(--muted); padding: 0 var(--lh) var(--b) 0; vertical-align: bottom; border-bottom: 1px solid var(--faint); }
 /* the window scrolls (the nav is fixed), so top: 0 sticks to the viewport */
-thead th { position: sticky; top: 0; z-index: 2; background: var(--bg); padding-top: var(--b); }
+thead th { position: sticky; top: 0; z-index: 2; background: var(--bg); padding-top: var(--b); border-bottom: 0; box-shadow: inset 0 -1px 0 var(--faint); }
+tbody > tr > td { border-bottom: 1px solid var(--hair); }
 td { padding: calc(var(--b) * 2) var(--lh) calc(var(--b) * 2) 0; vertical-align: top; }
 tbody tr:first-child td { padding-top: var(--b); }
 .tbl { font-size: var(--t-b); }

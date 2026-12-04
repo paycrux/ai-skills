@@ -348,8 +348,10 @@ class PageMarkupTest(unittest.TestCase):
 
 
 class PageCssTest(unittest.TestCase):
-    """Hierarchy comes from columns and space. A rule may stay only where it draws the app's own UI."""
-    ALLOWED = {".mm", ".mock.banner", ".tt.empty", ".step.skip::before", ".fld textarea:focus", ".q .decision"}
+    """Hierarchy comes from columns and space. A rule may stay only where it draws the app's own UI, a table's
+    header and row lines, or the decision bar of a question card."""
+    ALLOWED = {".mm", ".mock.banner", ".tt.empty", ".step.skip::before", ".fld textarea:focus", ".q .decision",
+               "th", "thead th", "tbody > tr > td", ".page td table td", ".conclusion table td"}
 
     def test_no_rules_or_bars_mark_hierarchy(self):
         bad = []
@@ -398,6 +400,16 @@ class PageCssTest(unittest.TestCase):
                 bad.append(sel.strip())
         self.assertEqual(bad, [])
 
+    def test_table_has_a_header_line_and_grey_row_lines(self):
+        self.assertIn("border-bottom: 1px solid var(--faint)", self.rule("th"))
+        self.assertIn("inset 0 -1px 0 var(--faint)", self.rule("thead th"))
+        self.assertIn("border-bottom: 1px solid var(--hair)", self.rule("tbody > tr > td"))
+        self.assertIn("border: 0", self.rule(".page td table td"))
+        self.assertIn("border: 0", self.rule(".conclusion table td"))
+
+    def test_table_header_text_is_14px(self):
+        self.assertEqual(self.size("th"), "14")
+
     def test_question_card_keeps_the_earlier_card_style(self):
         self.assertIn("background: var(--tint)", self.rule(".q .q-why"))
         self.assertIn("border-left: 2px solid var(--st-done)", self.rule(".q .decision"))
@@ -415,8 +427,7 @@ class PageCssTest(unittest.TestCase):
     def test_group_title_outranks_table_title_outranks_header(self):
         part, title, head = (int(self.size(s)) for s in (".page > h2.part", ".page > h2", "th"))
         self.assertGreater(part, title)
-        self.assertGreaterEqual(title, head)
-        self.assertIn("color: var(--muted)", self.rule("th"))
+        self.assertGreater(title, head)
 
     def test_vertical_space_follows_the_baseline_unit(self):
         root = re.search(r":root\s*\{([^}]*)\}", CSS.read_text()).group(1)

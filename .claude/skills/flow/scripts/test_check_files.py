@@ -1110,6 +1110,13 @@ class TableWidthsTest(unittest.TestCase):
         self.assertIn("col:nth-child(1){width:25%}", html)
         self.assertIn("<colgroup><col><col></colgroup>", html)
 
+    def test_a_column_thinner_than_one_reference_gets_a_floor(self):
+        from render import open_table
+        html = open_table({"columns": ["ID", "문제", "시나리오"], "widths": [5, 90, 5]})
+        self.assertIn("col:nth-child(1){width:88px}", html)
+        self.assertIn("col:nth-child(2){width:90%}", html)
+        self.assertIn("col:nth-child(3){width:88px}", html)
+
     def test_bad_widths_fall_back(self):
         from render import open_table
         self.assertEqual(open_table({"columns": ["ID", "문제"], "widths": [1]}), '<table class="tbl">')
