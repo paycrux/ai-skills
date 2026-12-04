@@ -1172,6 +1172,25 @@ class FileLinkTest(unittest.TestCase):
         self.assertNotIn('href="javascript', out)
 
 
+class SubLineTest(unittest.TestCase):
+    """A block's sub line is a text field: it takes the same inline HTML as the body, not raw tags."""
+
+    def test_heading_sub_keeps_safe_tags(self):
+        from render import heading
+        out = heading({"title": "Targets", "sub": "<code>git log a..b</code> (checked) <script>x</script>"})
+        self.assertIn("<code>git log a..b</code>", out)
+        self.assertNotIn("&lt;code&gt;", out)
+        self.assertIn("&lt;script&gt;", out)
+
+    def test_part_sub_keeps_safe_tags(self):
+        from unittest import mock
+        import render
+        ctx = mock.Mock()
+        ctx.site.hidden.return_value = False
+        out = render.blocks(ctx, {"blocks": [{"type": "part", "title": "Verify", "sub": "<code>yarn test</code>"}]})
+        self.assertIn("<code>yarn test</code>", out)
+
+
 class OldPythonTest(unittest.TestCase):
     """macOS ships Python 3.9: a quote reused inside a nested f-string (3.12+ only) breaks every command."""
 

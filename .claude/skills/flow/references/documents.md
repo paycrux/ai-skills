@@ -122,7 +122,7 @@ page · reading for tokens · legacy documents · earlier versions
   page under the domain's `diagrams/`, `height` in px; shown in place, `check` fails when the file
   is missing — see SKILL.md § Step 1), `routes` (the task route map, written by `flow.py routes` —
 see sot-map.md), `part` (own stages only — a group title over the blocks after it; in a core stage
-  the slot's `part` draws it). Any block takes `sub` for a line under its title. The `grill` stage may carry `blocks` too; they render above the rounds.
+  the slot's `part` draws it). Any block takes `sub` for a line under its title; it accepts the same inline HTML as other text fields. The `grill` stage may carry `blocks` too; they render above the rounds.
 - Anything that compares or classifies — PRD vs Figma, frame kinds, before vs after — is a `table`,
   never a `text` block of `라벨: …<br>` lines. The first column is the row's name; `“…”` in a cell
   marks on-screen copy the same way as in quotes.

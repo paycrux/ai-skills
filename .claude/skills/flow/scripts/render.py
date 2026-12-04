@@ -567,7 +567,7 @@ def diagram(ctx, b):
 
 def heading(b):
     hid = f' id="{esc(b["id"])}"' if b.get("id") else ""
-    small = f'<small>{esc(b["sub"])}</small>' if b.get("sub") else ""
+    small = f'<small>{safe_html(b["sub"])}</small>' if b.get("sub") else ""
     if not b.get("title") and not small:
         return ""
     tag, cls = ("h3", ' class="minor"') if b.get("minor") else ("h2", "")
@@ -662,7 +662,7 @@ def blocks(ctx, stage, after=None):
         elif t == "group":
             out.append(f'<h2>{esc(b.get("title", ""))}</h2>')
         elif t == "part":
-            small = f'<small>{esc(b["sub"])}</small>' if b.get("sub") else ""
+            small = f'<small>{safe_html(b["sub"])}</small>' if b.get("sub") else ""
             out.append(f'<h2 class="part">{esc(b.get("title", ""))}{small}</h2>')
         elif t == "table":
             back_map = backrefs(ctx.site.domains[ctx.domain]["tasks"][ctx.task]) if b.get("rowIds") and ctx.task else {}
