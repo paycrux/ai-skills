@@ -37,8 +37,7 @@ Read before starting:
 - `<skill>/references/personal.md` — when the person asks to change their own workflow, or a task has an own stage, an attachment or a command
 
 `<skill>` is the folder this `SKILL.md` was read from (`~/.claude/skills/flow`, `~/.codex/skills/flow`,
-a project's `.claude/skills/flow` …; Claude Code also exposes it as `<skill>`). This skill
-runs under any agent — Claude Code, Codex, Cursor — so never assume one host's tools; where a step
+a project's `.claude/skills/flow` …). This skill runs under any agent — Claude Code, Codex, Cursor — so never assume one host's tools; where a step
 names one, the other hosts' equivalent is given beside it.
 `flow.py` below means `python3 <skill>/scripts/flow.py`. `<docs>` is the repository's
 `docs/` folder. Write the full command each time — `F="python3 …"; $F build` fails in zsh, which
@@ -57,8 +56,8 @@ It deletes nothing on its own. It lists the local-server leftovers (`docs/.flow/
 script in `package.json`, the port file), marks which are committed to git, and prints where the same
 documents now open without a server (`docs/index.html`, `docs/<domain>/index.html`). Show the user
 that list and the new paths — the localhost viewer they were using disappears — and run
-`flow.py migrate <docs> --apply` only after they agree. It also lists every v1 task folder (`docs/<task>/` with `data/task.json`) with the domain its
-Figma node points to. Move each one, then read what it printed — the details are in
+`flow.py migrate <docs> --apply` only after they agree. It also lists every v1 task folder
+(`docs/<task>/` with `data/task.json`) with the domain its Figma node points to. Move each one, then read what it printed — the details are in
 `references/documents.md` § Earlier versions:
 
 ```bash
@@ -74,8 +73,8 @@ git (`git rm --cached`, files stay) — that removal is part of the next commit.
 feature document draft (`references/feature.md`): write it, open its page, and stop. On approval run
 `flow.py start <docs>/features/<id>/feature.json --approve` in the same turn; it creates the issues,
 branches and task skeletons. Worktrees are made the way this environment makes them, not by
-`start` — it lists the missing ones and stops, then a rerun continues (`references/feature.md` § Start). Each task is then worked in its own worktree from
-**resume** below.
+`start` — it lists the missing ones and stops, then a rerun continues (`references/feature.md`
+§ Start). Each task is then worked in its own worktree from **resume** below.
 
 - First run `flow.py current` (a host with a session-start hook may already have printed it). It
   prints the task whose `branch` is the checked-out one (task line and stage lines); that is the
@@ -103,9 +102,9 @@ Then create the task with only the stages it needs; add more the moment a need a
 | The task | `--stages` | Skip this flow? |
 |---|---|---|
 | One file, one obvious decision (a copy fix, a constant) | — | Yes. Say so and do it directly |
-| A change that does not touch what a screen gets from the server — style, copy, logic, a bug | `tasks` | |
-| A release QA run over the PRs merged since the last release (`--type 통합 테스트`) — collect the data straight into the slots `references/schema.md` § Slots by task type lists (the v1.0.102 form), never into a shape of your own | `plan,grill,verify` | |
-| A screen that draws server data is built or changes what it shows | `plan,screen,tasks` | |
+| A change that does not touch what a screen gets from the server — style, copy, logic, a bug | `tasks` | No |
+| A release QA run over the PRs merged since the last release (`--type 통합 테스트`) — data goes straight into the slots of `references/schema.md` § Slots by task type | `plan,grill,verify` | No |
+| A screen that draws server data is built or changes what it shows | `plan,screen,tasks` | No |
 
 Whatever the row, add `plan` when a PRD (기획서) section covers the task — a failure branch, a policy,
 copy — even with no screen. Never leave `plan` out while the PRD holds rules the task follows.
@@ -163,8 +162,10 @@ gave (Figma `계정 설정` ↔ PRD `2-1. 계정 설정`). Then compare the two 
 sentences this task depends on, verbatim, with their section number; `scope` with one row per feature
 (함 / 안 함 / 질문 — out-of-scope work is a row, not a text block); `now` with one row per code area
 when the task changes existing code; user-facing copy (snackbar, modal, inline error) quoted exactly
-— the screen part and 03 cite it from here. Conclusion: what gets built, what does not, which scope questions are
-open. Status `done` when none are open, `ask` otherwise. One Figma section bundling several
+— the screen part and 03 cite it from here; `design` with one row per screen: 화면 · 링크 (Figma node,
+`[Figma](url)`) · 이미지 (a capture or draft image path), links and images only, no prose about the
+design. Conclusion: what gets built, what does not, which scope questions are open. Status `done`
+when none are open, `ask` otherwise. One Figma section bundling several
 independent features for several Jira stories belongs in a feature document
 (`references/feature.md`); say so before going further.
 
@@ -186,10 +187,8 @@ follow its own instructions, with these fixed choices:
   Page 01 shows it in place, and the shared copies carry it inside the file.
 - When a later answer changes the flow, edit the candidate, rerun `finalize`, rebuild.
 
-- **Design** (`design` slot): links and images only — one row per screen: 화면 · 링크 (Figma node,
-  `[Figma](url)`) · 이미지 (a capture or draft image path). No prose about the design.
-- **Attached journey** (a person's `여정 그림` attachment): the journeys the code is expected to take,
-  drawn from the code you read (entry → handler → what the screen shows next), not from usage data.
+A person's `여정 그림` attachment holds the journeys the code is expected to take, drawn from the code
+you read (entry → handler → what the screen shows next), never from usage data.
 
 ## Step 2: 01 기획 · 화면, the SOT part — when `screen` exists
 
@@ -311,8 +310,9 @@ off-screen state (`V3`: `[[X3]] …`), plus the screens' main states.
 
 ## Step 7: 05 완료
 
-Implementation alone does not finish a task. Every task that changed code goes through this step. Add the stage first when it is missing (`flow.py add <task.json> done`). Work its checklist in
-order — each item is ticked only when it actually happened:
+Implementation alone does not finish a task: every task that changed code goes through this step.
+Add the stage first when it is missing (`flow.py add <task.json> done`). Work its checklist in order
+— each item is ticked only when it actually happened:
 
 - D1: rewrite SOT evidence from plan-time guesses to real `file:line`, update `base` to the current
   short SHAs.
@@ -430,7 +430,8 @@ internal IDs, and an answer typed in them stays in the reader's own browser. So 
 with a `grill` stage carries a 내보내기 menu at the top right: 텍스트 복사 per audience (Markdown on
 the clipboard for a Slack message or Jira comment). An HTML copy (drawn case tables, images inside,
 one file to attach) is written only when asked:
-`flow.py export <task.json> --to plan|backend --format html` → `<docs>/<domain>/<task>/share/`.
+`flow.py export <task.json> --to plan|backend --format html|md [-o FILE] [--copy]` →
+`<docs>/<domain>/<task>/share/`.
 
 - 기획 · 디자인: each cases table with the questions it holds right below it; code-only cells
   (`enum`) and context rows (`enum`, `서버`, `코드`, `API`, `스키마`) left out.
@@ -439,8 +440,6 @@ one file to attach) is written only when asked:
   With no open question for that audience the copy is titled 확정본 instead of a request.
 - Keep `to` set on every question someone outside must settle (`references/questions.md`) — it
   decides which copy a question lands in.
-- When the user asks in chat for a copy, run
-  `flow.py export <task.json> --to plan|backend --format html|md [-o FILE] [--copy]`.
 - Answers come back in the thread. When the user pastes them, record them as chat answers
   (`references/questions.md` § When answers cannot come from the page) and continue from there;
   a reason given in the thread goes into `reason` with `by: "plan"` or `"backend"`.
@@ -453,8 +452,7 @@ they skip, no filler (전반적으로, ~등을 개선, 안정성 향상), and wh
 was intended. Full rules: `<skill>/../../rules/writing.md`.
 
 This applies to chat and to every sentence in the JSON — conclusions, decisions, `rule` and `note`.
-The format comes before the sentences: put each fact in its slot (`references/schema.md`), classify
-inside the slot so nothing is said twice or split in two and nothing is left out, then write.
+Sentences are written after the facts sit in their slots (Rules: **Format first**).
 `flow.py check` catches what a pattern can see — a block outside the form, a sentence stated twice, a
 Phase no conclusion covers, `~` ranges, `문제 3` pointers, bare identifiers.
 Chat messages at a stop are two or three lines plus what the user should do; the detail is in the page.
@@ -478,7 +476,8 @@ Chat messages at a stop are two or three lines plus what the user should do; the
   evidence, fix comparison table and recommendation as plan blocks; never `followUps`, never an external document
 - **Never write legacy documents** — anything under `docs/` outside a domain folder is read only
 - **`flow.py check` passes before reporting a stage done**
-- **Format first** — every block fills a slot from `references/schema.md`; a fact goes in one slot row and is cited by ID everywhere else
+- **Format first** — every block fills a slot from `references/schema.md`; a fact goes in one slot row
+  and is cited by ID everywhere else — classified so nothing is said twice, split in two or left out
 - **Create a stage only when the task needs it** — `add` it at the moment the need appears, never "just in case"
 - **Every core stage is required; personal settings only extend** — own stages, attachments and
   commands add; labels and style change only that person's pages. What a setting writes into a task
