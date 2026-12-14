@@ -42,6 +42,11 @@ python3 "${CLAUDE_SKILL_DIR}/../_shared/notion/fetch_notion_markdown.py" --check
 | 3 | not installed, only `ntn` installed, or a different tool named `notion-cli` | Tell the user in one line, without asking, that the Notion reader (`@coastal-programs/notion-cli`) is missing and is being installed, then run the command on the `install:` line it printed, and `--check` again. No `npm` on PATH → stop and say Node.js (npm) is needed. An installed `ntn` is left alone |
 | 4 | not logged in | Ask the user to run `! notion-cli auth login` (a browser opens to allow the workspace) and stop until they say it is done |
 
+To see whether a page changed since it was fetched, without fetching it:
+`fetch_notion_markdown.py <url> --edited --since <stored last_edited_time>` makes one
+`page retrieve` call. It prints `same <time>` and exits 0, or prints `changed <old> -> <new>` and
+exits 5. Without `--since` it prints the time alone. A logged-out CLI exits 4 as above.
+
 The install command lives only in the script (`INSTALL_CMD`), so no skill document repeats it.
 
 ## Referencing from a skill

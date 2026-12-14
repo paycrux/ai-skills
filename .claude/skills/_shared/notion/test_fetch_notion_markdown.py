@@ -15,6 +15,9 @@ COASTAL = """#!/bin/sh
 case "$1 $2" in
   "markdown get") case "$*" in *--help*) exit 0;; *) echo "# Spec"; exit 0;; esac;;
   "whoami "*) [ -n "$WHOAMI_FAIL" ] && { echo "unauthorized" >&2; exit 1; }; echo ok; exit 0;;
+  "page retrieve") [ -n "$WHOAMI_FAIL" ] && { echo "unauthorized" >&2; exit 1; }
+    [ -n "$CALLS" ] && echo "$*" >> "$CALLS"
+    echo '{"success": true, "data": {"object": "page", "last_edited_time": "'"$EDITED"'"}}'; exit 0;;
 esac
 exit 2
 """
@@ -74,6 +77,38 @@ class FetchNotionMarkdownTest(unittest.TestCase):
         p = self.run_script(PAGE, "--check-auth")
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertIn("# Spec", p.stdout)
+
+    def test_edited_prints_only_the_last_edited_time(self):
+        self.tool("notion-cli", COASTAL)
+        p = self.run_script(PAGE, "--edited", EDITED="2026-12-12T07:41:00.000Z")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(p.stdout.strip(), "2026-12-12T07:41:00.000Z")
+
+    def test_edited_makes_one_call_and_fetches_no_body(self):
+        self.tool("notion-cli", COASTAL)
+        calls = self.bin / "calls.txt"
+        p = self.run_script(PAGE, "--edited", EDITED="2026-12-12T07:41:00.000Z", CALLS=str(calls))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(len(calls.read_text().splitlines()), 1)
+        self.assertNotIn("# Spec", p.stdout)
+
+    def test_edited_matching_the_stored_time_exits_zero(self):
+        self.tool("notion-cli", COASTAL)
+        p = self.run_script(PAGE, "--edited", "--since", "2026-12-01T02:00:00.000Z", EDITED="2026-12-01T02:00:00.000Z")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn("same 2026-12-01T02:00:00.000Z", p.stdout)
+
+    def test_edited_differing_from_the_stored_time_exits_five(self):
+        self.tool("notion-cli", COASTAL)
+        p = self.run_script(PAGE, "--edited", "--since", "2026-12-01T02:00:00.000Z", EDITED="2026-12-12T07:41:00.000Z")
+        self.assertEqual(p.returncode, 5, p.stderr)
+        self.assertIn("changed 2026-12-01T02:00:00.000Z -> 2026-12-12T07:41:00.000Z", p.stdout)
+
+    def test_edited_while_logged_out_prints_the_login_command(self):
+        self.tool("notion-cli", COASTAL)
+        p = self.run_script(PAGE, "--edited", WHOAMI_FAIL="1")
+        self.assertEqual(p.returncode, 4, p.stderr)
+        self.assertIn(LOGIN, p.stderr)
 
 
 if __name__ == "__main__":

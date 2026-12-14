@@ -18,7 +18,7 @@ screen → a plain `/flow` task, no feature document.
 ```
 <docs>/features/<id>/
   feature.json       the document (Claude writes it)
-  prd.md             PRD snapshot — committed, never edited by hand
+  prd.md             PRD snapshot — committed, written only by the fetch, never by hand
   issues/<row>.md    description of each sub-issue still to create (templates/dev-issue.template.md)
   index.html         feature page (generated, not committed)
 ```
@@ -133,14 +133,20 @@ python3 "<skill>/../_shared/notion/fetch_notion_markdown.py" "<notion-url>" \
   --output "<docs>/features/<id>/prd.md" --metadata /tmp/flow-prd-meta.json --check-auth
 ```
 
-- Commit `prd.md` with the feature document. It is the only record of what the PRD said when the
-  scope was cut; editing it by hand makes the later diff lie.
+- Commit `prd.md` with the feature document. It is written whole by the fetch and never edited by
+  hand, so its git history is the record of what the PRD said when the scope was cut and after.
 - Copy `last_edited_time` from the metadata into `prd[].lastEdited`. A PRD split across sub-pages
   gets one `prd` entry and one snapshot file per page — editing a child page does not move the
   parent's time.
-- The PRD is fetched again **only when the user asks**. Then fetch to a temp file, `diff -u` against
-  `prd.md`, and report changed sections by row, quoting the changed text. Whether to fold the change
-  in is the user's call; once settled, overwrite `prd.md`, update `lastEdited`, and add a `log` line.
+- Before every use of the PRD — cutting or changing rows, writing an issue body, reporting — check
+  the edit time and refetch when it moved, exactly as SKILL.md Step 1 § Keep the PRD current says:
+  `fetch_notion_markdown.py <url> --edited --since <prd[].lastEdited>`, exit 5 → fetch over
+  `prd.md`, update `lastEdited`, commit. Never diff the whole snapshot into the conversation.
+- After a refetch, compare only the sections the rows own (`sections`) and the quotes in
+  `issues/*.md` and `copy`. Report each changed one by row before going on. Whether a change moves a
+  row is the user's call; once settled, add a `log` line (`기획서 MM-DD HH:MM 판 반영: …`).
+- Notion unreachable → stop and tell the user the snapshot's date; never cut rows from an unchecked
+  snapshot.
 
 ## Start
 

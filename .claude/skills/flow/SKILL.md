@@ -139,14 +139,41 @@ first, then the screens under a 화면 · SOT 맵 divider. Either one alone stil
 
 **Read the PRD.**
 - Notion: use the host's Notion connector when one is available; otherwise
-  `python3 <skill>/../_shared/notion/fetch_notion_markdown.py <url> -o <docs>/<domain>/prd.md --check-auth`,
+  `python3 <skill>/../_shared/notion/fetch_notion_markdown.py <url> -o <docs>/<domain>/prd.md --metadata <tmp>/prd-meta.json --check-auth`,
   after `fetch_notion_markdown.py --check` — exit 3 or 4 means notion-cli is missing or logged out;
   follow **Notion CLI** in `_shared/README.md` (announce and install, or ask for the login). When it
   cannot be installed (no npm) → ask the user to paste the section.
+- Record where the snapshot came from in the domain's `domain.json` `prd` list:
+  `{"label", "url", "snapshot": "prd.md", "lastEdited": "<last_edited_time from the metadata>"}`
+  (`references/documents.md` § Layout). A feature document keeps the same entry in `feature.json`.
 - A long PRD covers many features. Save the full text to the domain's `prd.md`, list its headings,
   and read only the section(s) this task covers — never the whole document into context.
 - Notion exports attachments as signed S3 URLs carrying a temporary security token. Replace each
   `<file src="…">` with the file name before saving `prd.md`; it gets committed.
+
+**Keep the PRD current.** A Notion PRD keeps changing after the snapshot was taken. A plan built
+on an old `prd.md` reports features the PRD has since dropped. So `prd.md` is never trusted on
+its own date:
+
+1. **Check before every use.** Each time the PRD is consulted, first read the page's last edited
+   time. That means writing or revising `plan`, closing a question round, starting a stage, and
+   writing a report or a Slack draft that cites the PRD. One call, no body in the conversation:
+   `fetch_notion_markdown.py <url> --edited --since <stored lastEdited>` (with a connector: its
+   page metadata). One entry per page — a PRD split across sub-pages checks every page it cites.
+2. **Same time** (exit 0, `same …`) → continue with `prd.md`.
+3. **Different time** (exit 5, `changed <old> -> <new>`) → fetch the page again over `prd.md` the
+   same way as the first fetch, set `lastEdited` to the new time, and commit both. The earlier text
+   stays in git history; keep no second copy. `prd.md` is only ever written whole by the fetch,
+   never edited by hand, so `git diff` on it always shows what the PRD changed.
+4. **Re-read only what the task uses.** Open only the sections this task cites, never the full diff.
+   Compare every sentence the task quotes (`plan` `sources`, a question's `body`, a decision) with
+   the current text. Before any other work, tell the user only the items whose quote no longer
+   matches, and which slot cites each one. A dropped feature becomes a scope question in 02.
+5. **Name the version.** Every report, quote, export or Slack draft that cites the PRD says which
+   version it read: `노션 원본 MM-DD HH:MM 기준`, from `lastEdited` in local time.
+6. **Notion unreachable** (exit 4, logged out, no network, no access) → do not go on with the
+   snapshot. Tell the user the snapshot's date (`prd.md는 MM-DD HH:MM 판이에요`), what failed, and
+   what they can do (log in, or paste the section). Wait for the answer.
 
 **Find the matching section.** Match by name against the Figma section or frame names the user
 gave (Figma `계정 설정` ↔ PRD `2-1. 계정 설정`). Then compare the two sides feature by feature:
@@ -521,6 +548,8 @@ Where the rules meet the form:
 - **Share an export, never the pages** — the 내보내기 menu on each task page; the person picks audience and format
 - **A `"by": "user"` mark is handled, then cleared** — `changes` lists them, `clear` removes them; `check` fails while any remain
 - **A revised answer is re-applied everywhere its `appliedTo` lists** before anything else continues
+- **Check the PRD's edit time before reading it** — `fetch_notion_markdown.py --edited --since`;
+  a changed page is fetched again over `prd.md`, and a failed check stops the work (Step 1 § Keep the PRD current)
 - **Never invent user-facing text** — no copy in PRD or Figma means a question, with a `blocker`
 - **A blocker stops only its item** — independent work continues; ask once at a natural pause
 - **A stub is not done** — an item standing on an in-memory stub keeps its `stub` row until the real API replaces it

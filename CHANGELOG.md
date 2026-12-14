@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.13.15] - 2026-12-18
+
+### Changed
+
+- `flow`가 기획서를 볼 때마다 먼저 노션 원본의 최종 수정 시각을 확인함. 계획을 쓰거나 고칠 때, 질문 라운드를 정리할 때, 단계를 시작할 때, 보고나 Slack 초안을 쓸 때가 해당함
+- 수정 시각이 저장된 값과 다르면 원본을 다시 받아 `prd.md`를 덮어쓰고 `lastEdited`를 바꿔 커밋함. 예전 판은 git 기록에만 남음
+- 다시 받은 뒤에는 이 작업이 인용한 문장만 지금 문장과 비교함. 달라진 항목만 사용자에게 먼저 알림
+- 기획서를 인용한 보고에는 `노션 원본 MM-DD HH:MM 기준`을 붙임
+- 노션에 접근할 수 없으면 사본으로 계속하지 않음. 사본 날짜를 밝히고 사용자에게 알림
+- 도메인 `domain.json`에 기획서 출처와 수정 시각을 적는 `prd` 목록을 둠
+
+### Added
+
+- `_shared/notion/fetch_notion_markdown.py`: `--edited [--since <시각>]` 옵션 추가. 본문 없이 페이지 수정 시각만 한 번 조회함. 저장된 시각과 다르면 exit 5
 ## [0.13.14] - 2026-12-16
 
 ### Added
