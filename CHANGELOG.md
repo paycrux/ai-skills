@@ -20,6 +20,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - `_shared/notion/fetch_notion_markdown.py`: `--edited [--since <시각>]` 옵션 추가. 본문 없이 페이지 수정 시각만 한 번 조회함. 저장된 시각과 다르면 exit 5
+- `fetch_notion_markdown.py --metadata`가 본문보다 수정 시각을 먼저 읽음. 두 호출 사이에 고친 내용이 다음 확인에서 바뀐 것으로 잡힘
+
 ## [0.13.14] - 2026-12-16
 
 ### Added

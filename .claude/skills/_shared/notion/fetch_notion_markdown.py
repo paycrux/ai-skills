@@ -95,7 +95,7 @@ def last_edited(cli: str, page_id: str, timeout: int) -> str:
     if result.returncode != 0:
         check_login(cli, timeout)
         stderr = result.stderr.strip() or result.stdout.strip() or "no stderr"
-        fail(f"page retrieve failed for {page_id}\n{stderr}", result.returncode)
+        fail(f"page retrieve failed for {page_id}\n{stderr}")
     try:
         payload = json.loads(result.stdout)
     except json.JSONDecodeError:
@@ -188,6 +188,18 @@ def main() -> None:
             print(f"changed {args.since} -> {edited}")
             sys.exit(EXIT_CHANGED)
         return
+    # The edit time is read before the body: an edit made between the two calls then shows as a
+    # changed time at the next --edited check instead of hiding behind a newer stored time.
+    if (args.metadata or args.children) and not page_id:
+        fail("could not extract a page ID for metadata or child block fetch")
+
+    if args.metadata and page_id:
+        write_command_output(
+            [cli, "page", "retrieve", page_id, "--json"],
+            Path(args.metadata).expanduser(),
+            args.timeout,
+        )
+
     markdown_command = [cli, "markdown", "get", page_id or args.source]
     if args.output:
         output_path = Path(args.output).expanduser()
@@ -210,15 +222,6 @@ def main() -> None:
             end="",
         )
 
-    if (args.metadata or args.children) and not page_id:
-        fail("could not extract a page ID for metadata or child block fetch")
-
-    if args.metadata and page_id:
-        write_command_output(
-            [cli, "page", "retrieve", page_id, "--json"],
-            Path(args.metadata).expanduser(),
-            args.timeout,
-        )
 
     if args.children and page_id:
         write_command_output(

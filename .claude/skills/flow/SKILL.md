@@ -138,7 +138,8 @@ committed: `build` keeps a `# flow:begin … # flow:end` block in `<docs>/.gitig
 first, then the screens under a 화면 · SOT 맵 divider. Either one alone still gets the page.
 
 **Read the PRD.**
-- Notion: use the host's Notion connector when one is available; otherwise
+- Notion: fetch with the script, not a host Notion connector — the edit-time check below needs the
+  page's `last_edited_time`, which only the script records:
   `python3 <skill>/../_shared/notion/fetch_notion_markdown.py <url> -o <docs>/<domain>/prd.md --metadata <tmp>/prd-meta.json --check-auth`,
   after `fetch_notion_markdown.py --check` — exit 3 or 4 means notion-cli is missing or logged out;
   follow **Notion CLI** in `_shared/README.md` (announce and install, or ask for the login). When it
@@ -158,8 +159,7 @@ its own date:
 1. **Check before every use.** Each time the PRD is consulted, first read the page's last edited
    time. That means writing or revising `plan`, closing a question round, starting a stage, and
    writing a report or a Slack draft that cites the PRD. One call, no body in the conversation:
-   `fetch_notion_markdown.py <url> --edited --since <stored lastEdited>` (with a connector: its
-   page metadata). One entry per page — a PRD split across sub-pages checks every page it cites.
+   `fetch_notion_markdown.py <url> --edited --since <stored lastEdited>`. One entry per page — a PRD split across sub-pages checks every page it cites.
 2. **Same time** (exit 0, `same …`) → continue with `prd.md`.
 3. **Different time** (exit 5, `changed <old> -> <new>`) → fetch the page again over `prd.md` the
    same way as the first fetch, set `lastEdited` to the new time, and commit both. The earlier text

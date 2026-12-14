@@ -13,9 +13,10 @@ PAGE = "https://www.notion.so/team/Spec-0123456789abcdef0123456789abcdef"
 # A stand-in for @coastal-programs/notion-cli: knows `markdown get`, `whoami`; WHOAMI_FAIL=1 fakes a logged-out state.
 COASTAL = """#!/bin/sh
 case "$1 $2" in
-  "markdown get") case "$*" in *--help*) exit 0;; *) echo "# Spec"; exit 0;; esac;;
+  "markdown get") case "$*" in *--help*) exit 0;; *) [ -n "$CALLS" ] && echo "$*" >> "$CALLS"; echo "# Spec"; exit 0;; esac;;
   "whoami "*) [ -n "$WHOAMI_FAIL" ] && { echo "unauthorized" >&2; exit 1; }; echo ok; exit 0;;
   "page retrieve") [ -n "$WHOAMI_FAIL" ] && { echo "unauthorized" >&2; exit 1; }
+    [ -n "$RETRIEVE_EXIT" ] && { echo "rate limited" >&2; exit "$RETRIEVE_EXIT"; }
     [ -n "$CALLS" ] && echo "$*" >> "$CALLS"
     echo '{"success": true, "data": {"object": "page", "last_edited_time": "'"$EDITED"'"}}'; exit 0;;
 esac
@@ -109,6 +110,21 @@ class FetchNotionMarkdownTest(unittest.TestCase):
         p = self.run_script(PAGE, "--edited", WHOAMI_FAIL="1")
         self.assertEqual(p.returncode, 4, p.stderr)
         self.assertIn(LOGIN, p.stderr)
+
+    def test_edited_retrieve_failure_never_exits_like_a_changed_page(self):
+        self.tool("notion-cli", COASTAL)
+        p = self.run_script(PAGE, "--edited", "--since", "2026-12-01T02:00:00.000Z", RETRIEVE_EXIT="5")
+        self.assertEqual(p.returncode, 1, p.stderr)
+
+    def test_metadata_is_read_before_the_body(self):
+        self.tool("notion-cli", COASTAL)
+        calls = self.bin / "calls.txt"
+        meta = self.bin / "meta.json"
+        p = self.run_script(PAGE, "--metadata", str(meta), EDITED="2026-12-12T07:41:00.000Z", CALLS=str(calls))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        order = [line.split()[0] for line in calls.read_text().splitlines()]
+        self.assertEqual(order, ["page", "markdown"])
+        self.assertIn("2026-12-12T07:41:00.000Z", meta.read_text())
 
 
 if __name__ == "__main__":

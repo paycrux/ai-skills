@@ -142,8 +142,9 @@ python3 "<skill>/../_shared/notion/fetch_notion_markdown.py" "<notion-url>" \
   the edit time and refetch when it moved, exactly as SKILL.md Step 1 § Keep the PRD current says:
   `fetch_notion_markdown.py <url> --edited --since <prd[].lastEdited>`, exit 5 → fetch over
   `prd.md`, update `lastEdited`, commit. Never diff the whole snapshot into the conversation.
-- After a refetch, compare only the sections the rows own (`sections`) and the quotes in
-  `issues/*.md` and `copy`. Report each changed one by row before going on. Whether a change moves a
+- After a refetch, compare only what the rows use: the quotes in `issues/*.md` and `copy`, and
+  `git diff -- prd.md` limited to each row's `sections` headings, so a sentence added to a section a
+  row owns is seen even when nothing quotes it yet. Report each change by row before going on. Whether a change moves a
   row is the user's call; once settled, add a `log` line (`기획서 MM-DD HH:MM 판 반영: …`).
 - Notion unreachable → stop and tell the user the snapshot's date; never cut rows from an unchecked
   snapshot.
