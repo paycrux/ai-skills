@@ -538,13 +538,15 @@ def status_chips(ctx, chips):
     return "<br>".join(out)
 
 
-def cases(ctx, b):
+def cases(ctx, b, under=None):
+    """The cases table; `under` maps a row index to the question cards drawn right after that row. The table
+    breaks there and the next piece repeats the column header, so each card sits between its row and the next."""
     cols = b.get("columns", [])
     head = "".join(f"<th>{esc(c)}</th>" for c in cols)
-    rows = []
-    for r in b.get("rows", []):
+    pieces, rows = [], []
+    for i, r in enumerate(b.get("rows", [])):
         cells = r.get("cells", [])
-        tds = "".join(case_cell(ctx, c, "sit" if i == 0 else "") for i, c in enumerate(cells))
+        tds = "".join(case_cell(ctx, c, "sit" if col == 0 else "") for col, c in enumerate(cells))
         ask = r.get("ask")
         preview = f'<div class="answer" data-preview-for="{esc(ask)}" hidden></div>' if ask else ""
         if preview:
@@ -554,9 +556,15 @@ def cases(ctx, b):
         cls = " ".join(x for x in ("ask" if ask else "", "gone" if r.get("gone") else "") if x)
         rid = f' id="{esc(r["id"])}"' if r.get("id") else ""
         rows.append(f'<tr{rid}{f" class=" + chr(34) + cls + chr(34) if cls else ""}{f" data-row-for=" + chr(34) + esc(ask) + chr(34) if ask else ""}>{tds}</tr>')
+        if (under or {}).get(i):
+            pieces.append((rows, under[i]))
+            rows = []
+    if rows or not pieces:
+        pieces.append((rows, ""))
     sub = f'<h3>{esc(b["subtitle"])}</h3>' if b.get("subtitle") else ""
     lead = f'<p class="lead">{copy_marks(ctx.rich(b["lead"]))}</p>' if b.get("lead") else ""
-    return f'<div class="sec">{lead}{sub}<table class="cases"><thead><tr>{head}</tr></thead><tbody>{"".join(rows)}</tbody></table></div>'
+    tables = "".join(f'<table class="cases"><thead><tr>{head}</tr></thead><tbody>{"".join(r)}</tbody></table>{cards}' for r, cards in pieces)
+    return f'<div class="sec">{lead}{sub}{tables}</div>'
 
 
 def diagram(ctx, b):
@@ -654,7 +662,8 @@ def blocks(ctx, stage, after=None):
         if ctx.site.hidden("block", t) or (b.get("title") and ctx.site.hidden("block", b["title"])):
             continue
         if t == "cases":
-            out.append((heading(b) if b.get("title") else "") + cases(ctx, b) + (after or {}).get(b.get("id"), ""))
+            mine = (after or {}).get(b.get("id"), {})
+            out.append((heading(b) if b.get("title") else "") + cases(ctx, b, mine) + mine.get(None, ""))
         elif t == "diagram":
             out.append(heading(b) + diagram(ctx, b))
         elif t == "checklist":
@@ -1177,18 +1186,19 @@ def needs_answer(q):
 
 
 def question_homes(stage):
-    """Question tag → the cases block it belongs under: rows that ask it first, then the 케이스 context."""
+    """Question tag → (cases block id, row index): the row that asks it (ask or status chip) first, then the row
+    its 케이스 context names. Row index None means a reference to the block itself: the card goes under the table."""
     homes, owner = {}, {}
     for b in stage.get("blocks", []):
         if b.get("type") != "cases" or not b.get("id"):
             continue
-        owner[b["id"]] = b["id"]
-        for row in b.get("rows", []):
+        owner[b["id"]] = (b["id"], None)
+        for i, row in enumerate(b.get("rows", [])):
             if row.get("id"):
-                owner[row["id"]] = b["id"]
+                owner[row["id"]] = (b["id"], i)
             for tag in [row.get("ask")] + [ch.get("q") for ch in row.get("status", []) if isinstance(ch, dict)]:
                 if tag:
-                    homes.setdefault(tag, b["id"])
+                    homes.setdefault(tag, (b["id"], i))
     for r in stage.get("rounds", []):
         for q in r.get("questions", []):
             tag = f"{r['id']}-{q['id']}"
@@ -1308,7 +1318,8 @@ def grill_body(ctx, stage, s):
             anchored.add(r["id"])
             card = mark + question_card(ctx, r, q)
             if tag in homes:
-                under.setdefault(homes[tag], []).append(card)
+                bid, row = homes[tag]
+                under.setdefault(bid, {}).setdefault(row, []).append(card)
             else:
                 loose.append(card)
     for r in reversed(stage.get("rounds", [])):
@@ -1318,7 +1329,7 @@ def grill_body(ctx, stage, s):
         rid = "" if r["id"] in anchored else f' id="{esc(r["id"])}"'
         past.append(f'<details class="past"{rid}{"" if has_cases else " open"}><summary><b>{esc(r["id"])}</b> {esc(r.get("askedAt", ""))} · {ctx.rich(r.get("from", ""))}'
                     f' · <span class="note">질문 {len(done)}개</span></summary>{"".join(question_card(ctx, r, q) for q in done)}</details>')
-    after = {k: f'<div class="case-qs">{"".join(v)}</div>' for k, v in under.items()}
+    after = {bid: {row: f'<div class="case-qs">{"".join(v)}</div>' for row, v in rows.items()} for bid, rows in under.items()}
     lis = grill_conclusion(ctx, stage, s)
     out = (conclusion(ctx, s["status"], lis=lis) if lis else "") + blocks(ctx, stage, after)
     if loose:
