@@ -271,8 +271,9 @@ first — it walks the issue to 작업 중 one transition at a time.
   `["stub", "<what is missing>"]` row (`["stub", "2차 인증 API 없음 — in-memory로 응답"]`). It can be
   ticked, but it is not usable: the page draws it 🟡, `current` and the feature page show
   `진행 중 (stub n건)`, and `check` / `prune` refuse 05 완료 while any stub row remains. Remove the row
-  only when the real API is wired in. Work that has to finish on a stub ends with the stub rows kept
-  and the PR saying what is missing — never by deleting the row.
+  only when the real API is wired in. When the PR has to merge on a stub, keep the row, say what is
+  missing in the PR, and leave 05 완료 `now`: the task stays 진행 중 until a later change wires the
+  real API, removes the row and finishes it. Never delete the row to finish.
 - Update the conclusion at each Phase boundary, in sentences.
 
 **A `버그 수정` task fixes test-first.** Phase 1 is the reproduction, and the fix is code only.

@@ -1305,7 +1305,7 @@ def cmd_current(args):
             print(f"  작업 파일: {f.relative_to(top)}")
             if stubs(t) and not t.get("pruned"):
                 print(f"  진행 중 (stub {stubs(t)}건) — 실제 API로 바꾸고 stub 행을 지워야 05 완료 · 정리를 할 수 있어요")
-            elif finished(t) and not t.get("pruned"):
+            if finished(t) and not t.get("pruned"):
                 print(f"  끝났는데 정리 전 — flow.py prune {f.relative_to(top)}")
             elif stages_state(t) == "done" and not t.get("pruned"):
                 print("  구현만 끝남 — 05 완료(리뷰 · 크리티컬 수정 · 다시 테스트)가 남았어요")

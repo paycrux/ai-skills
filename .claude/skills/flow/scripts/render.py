@@ -427,7 +427,7 @@ def checklist(ctx, block):
     return out + (f'<h3 class="flow-step">검증</h3><ul class="check">{check}</ul>' if check else "")
 
 
-ROW_ORDER = ("stub", "파일", "SOT", "재사용", "패턴", "테스트", "실패 커밋", "증상", "재현", "원인", "blocker")
+ROW_ORDER = ("파일", "SOT", "재사용", "패턴", "테스트", "실패 커밋", "증상", "재현", "원인", "blocker", "stub")
 
 
 def item_rows(ctx, rows):

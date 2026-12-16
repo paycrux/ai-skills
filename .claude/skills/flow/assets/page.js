@@ -247,8 +247,8 @@
     $$("input[data-check]").forEach((input) => {
       const li = input.closest("li");
       const id = input.dataset.check;
-      li.classList.toggle("done", input.checked);
-      let badge = $(":scope > .k:not(.srv)", li);
+      if (!li.classList.contains("stub")) li.classList.toggle("done", input.checked);
+      let badge = $(":scope > .k:not(.srv):not(.stub)", li);
       if (id in st.checks) {
         if (!badge) {
           badge = document.createElement("span");

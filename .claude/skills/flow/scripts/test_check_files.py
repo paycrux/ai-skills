@@ -259,6 +259,11 @@ class StubItemTest(unittest.TestCase):
         self.assertIn("진행 중 (stub 1건)", out)
         self.assertNotIn("끝났는데 정리 전", out)
 
+    def test_current_keeps_the_stage_hint_beside_the_stub_count(self):
+        out = flow(self.fx.root, "current", str(self.fx.root)).stdout
+        self.assertIn("진행 중 (stub 1건)", out)
+        self.assertIn("구현만 끝남", out)
+
     def test_removing_the_stub_row_lets_the_task_finish(self):
         finish(self.fx)
         t = json.loads(self.fx.task.read_text())
