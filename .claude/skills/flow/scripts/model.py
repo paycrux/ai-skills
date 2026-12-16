@@ -309,11 +309,23 @@ def task_state(task):
     return s
 
 
+def has_stub(item):
+    return any(r and r[0] == "stub" for r in item.get("rows", []))
+
+
+def stubs(task):
+    """Checklist items still standing on an in-memory stub (a `stub` row), ticked or not."""
+    return sum(1 for st in (task.get("stages") or {}).values() if isinstance(st, dict)
+               for b in st.get("blocks", []) if b.get("type") == "checklist"
+               for it in b.get("items", []) if has_stub(it))
+
+
 def finished(task):
-    """Over and ready to prune: every stage done, and a 05 완료 stage whose checklist — review,
-    the critical fixes, tests run again after them, the PR — is all ticked. Implementation alone is not."""
+    """Over and ready to prune: every stage done, no item left on a stub, and a 05 완료 stage whose
+    checklist — review, the critical fixes, tests run again after them, the PR — is all ticked.
+    Implementation alone is not."""
     st = (task.get("stages") or {}).get("done")
-    if not st or stages_state(task) != "done":
+    if not st or stages_state(task) != "done" or stubs(task):
         return False
     total, ticked = checklist_count(st)
     return bool(total) and ticked == total

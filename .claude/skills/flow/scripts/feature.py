@@ -16,7 +16,7 @@ import tempfile
 from datetime import date
 from pathlib import Path
 
-from model import STAGE_KEYS, git, plain, read_json, stage_skeleton, stage_state, task_state, write_json
+from model import stubs, STAGE_KEYS, git, plain, read_json, stage_skeleton, stage_state, task_state, write_json
 
 FEATURES = "features"
 HEAD = re.compile(r"^\s*(#{1,6})\s+(.*)$")
@@ -196,7 +196,7 @@ def blockers(task):
 def row_progress(docs, row):
     """Everything the feature page shows for one row, computed from its task."""
     if row.get("legacy"):
-        return {"state": "legacy", "stages": [], "count": None, "blockers": 0, "next": "레거시 계획 — 손으로 끝내거나 flow로 다시 시작", "where": row["legacy"], "task": None}
+        return {"state": "legacy", "stages": [], "count": None, "blockers": 0, "stubs": 0, "next": "레거시 계획 — 손으로 끝내거나 flow로 다시 시작", "where": row["legacy"], "task": None}
     task, where = locate_task(docs, row)
     if task is None:
         started = bool(row.get("branch"))
@@ -204,7 +204,7 @@ def row_progress(docs, row):
         nxt = "flow.py start" if row.get("approved") else "승인 대기"
         if started:
             nxt = "워크트리에서 flow 시작"
-        return {"state": state, "stages": [], "count": None, "blockers": 0, "next": nxt, "where": "", "task": None}
+        return {"state": state, "stages": [], "count": None, "blockers": 0, "stubs": 0, "next": nxt, "where": "", "task": None}
     stages = task.get("stages") or {}
     states = [(k, stage_state(task, k)) for k in STAGE_KEYS if k in stages]
     total = done = 0
@@ -234,7 +234,7 @@ def row_progress(docs, row):
     elif state == "done":
         nxt = "완료 — PR"
     return {"state": state, "stages": states, "count": (done, total) if total else None,
-            "blockers": blockers(task), "next": nxt, "where": where, "task": task}
+            "blockers": blockers(task), "stubs": stubs(task), "next": nxt, "where": where, "task": task}
 
 
 def scoped(text, default=None):

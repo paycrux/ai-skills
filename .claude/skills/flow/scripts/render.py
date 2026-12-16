@@ -8,7 +8,7 @@ from pathlib import Path
 import feature as feat
 import schema
 import workflow
-from model import (decision_lines, decision_text, column_groups, column_labels as model_labels, local_row, row_id, CORE_PAGES, DEFAULT_OPTIONS, checklist_count, ITEM_ID, KIND, PAGES, REASON_BY, REF, STAGE_TITLE, STATE_LABEL, UNSURE, domains_of,
+from model import (has_stub, decision_lines, decision_text, column_groups, column_labels as model_labels, local_row, row_id, CORE_PAGES, DEFAULT_OPTIONS, checklist_count, ITEM_ID, KIND, PAGES, REASON_BY, REF, STAGE_TITLE, STATE_LABEL, UNSURE, domains_of,
                    frame_boxes, git, grill_state, page_file, page_state, parse_ref, place, plain, read_json, stage_state,
                    task_files, task_items, task_pages, task_state, unconfirmed, walk_refs)
 
@@ -402,7 +402,11 @@ def checklist(ctx, block):
             srv += '<span class="k pend">추정 · 사람 확인 전</span>'
         if it.get("unknown"):
             srv += f'<span class="k out">모름 · {esc(it["unknown"])}</span>'
-        items.append(f'<li id="{esc(it["id"])}" class="{"done" if it.get("done") else ""}"><label>'
+        # A stub item is not usable yet, so it is never drawn done — 🟡 even when ticked.
+        state = "stub" if has_stub(it) else "done" if it.get("done") else ""
+        if state == "stub":
+            srv = '<span class="k stub">🟡 stub · 실제로 쓸 수 없음</span>' + srv
+        items.append(f'<li id="{esc(it["id"])}" class="{state}"><label>'
                      f'<input type="checkbox" data-check="{esc(it["id"])}"{" checked" if it.get("done") else ""}> '
                      f'<span><b>{ctx.rich(it.get("title", ""))}</b></span></label>{srv}{why}{rows}</li>')
     hid = f' id="{esc(block["id"])}"' if block.get("id") else ""
@@ -423,7 +427,7 @@ def checklist(ctx, block):
     return out + (f'<h3 class="flow-step">검증</h3><ul class="check">{check}</ul>' if check else "")
 
 
-ROW_ORDER = ("파일", "SOT", "재사용", "패턴", "테스트", "실패 커밋", "증상", "재현", "원인", "blocker")
+ROW_ORDER = ("stub", "파일", "SOT", "재사용", "패턴", "테스트", "실패 커밋", "증상", "재현", "원인", "blocker")
 
 
 def item_rows(ctx, rows):
@@ -1532,6 +1536,8 @@ def feature_page(site, fid):
             notes.append(esc(p["next"]))
         if p["blockers"]:
             notes.append(f"blocker {p['blockers']}건")
+        if p["stubs"]:
+            notes.append(f"진행 중 (stub {p['stubs']}건)")
         todo = f'<div class="todo">{esc(jira["todo"])}</div>' if jira.get("todo") else ""
         story = f'{esc(r.get("story", ""))}<br><span class="note">{esc(r.get("storyTitle", ""))}</span>' if r.get("story") else "—"
         branch = r.get("branch") or (p["task"] or {}).get("branch")

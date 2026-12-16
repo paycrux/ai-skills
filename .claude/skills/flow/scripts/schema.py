@@ -90,7 +90,7 @@ TYPE_SLOTS = {
         ],
     },
 }
-ROW_LABELS = ("의도", "결정", "파일", "SOT", "재사용", "패턴", "테스트", "실패 커밋", "증상", "재현", "원인", "blocker")
+ROW_LABELS = ("의도", "결정", "파일", "SOT", "재사용", "패턴", "테스트", "실패 커밋", "증상", "재현", "원인", "blocker", "stub")
 SCOPE_VALUES = ("함", "안 함", "질문")
 MAX_CONCLUSION = 5
 SOT_REF = re.compile(r"^(?:[\w-]+/)?[SX]\d+$")
