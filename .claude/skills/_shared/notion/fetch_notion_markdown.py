@@ -5,11 +5,13 @@ The official Notion CLI (Homebrew cask `notion-cli`, binary `ntn`) is a differen
 commands; this script cannot use it. Exit codes the calling skill acts on:
     3  notion-cli missing or not the expected tool — run the printed `install:` command
     4  notion-cli not logged in — the user runs the printed `login:` command
+    5  --edited --since: the page's last_edited_time differs from the stored one — fetch it again
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import shutil
 import subprocess
@@ -25,6 +27,7 @@ INSTALL_CMD = f"npm i -g {PACKAGE}"
 LOGIN_CMD = "notion-cli auth login"
 EXIT_INSTALL = 3
 EXIT_LOGIN = 4
+EXIT_CHANGED = 5
 SIGNED_IMAGE_RE = re.compile(r"!\[([^\]]*)\]\((https?://[^)\s]*X-Amz-[^)\s]*)\)")
 
 
@@ -86,6 +89,24 @@ def check_login(cli: str, timeout: int) -> None:
         sys.exit(EXIT_LOGIN)
 
 
+def last_edited(cli: str, page_id: str, timeout: int) -> str:
+    """The page's last_edited_time from one `page retrieve` call; the body is never fetched."""
+    result = run([cli, "page", "retrieve", page_id, "--json"], timeout)
+    if result.returncode != 0:
+        check_login(cli, timeout)
+        stderr = result.stderr.strip() or result.stdout.strip() or "no stderr"
+        fail(f"page retrieve failed for {page_id}\n{stderr}")
+    try:
+        payload = json.loads(result.stdout)
+    except json.JSONDecodeError:
+        fail(f"page retrieve did not return JSON for {page_id}")
+    page = payload.get("data", payload) if isinstance(payload, dict) else {}
+    edited = page.get("last_edited_time") if isinstance(page, dict) else None
+    if not edited:
+        fail(f"page retrieve returned no last_edited_time for {page_id}")
+    return edited
+
+
 def write_command_output(command: list[str], output_path: Path, timeout: int) -> None:
     result = run(command, timeout)
     if result.returncode != 0:
@@ -129,6 +150,15 @@ def main() -> None:
         help="Keep signed S3 image URLs instead of replacing them with a placeholder",
     )
     parser.add_argument(
+        "--edited",
+        action="store_true",
+        help="Print only the page's last_edited_time (one page retrieve call, no body)",
+    )
+    parser.add_argument(
+        "--since",
+        help="With --edited: the stored last_edited_time; exit 5 when the page's differs",
+    )
+    parser.add_argument(
         "--timeout",
         type=int,
         default=60,
@@ -146,6 +176,30 @@ def main() -> None:
         parser.error("source is required unless --check is given")
 
     page_id = extract_page_id(args.source)
+    if args.edited:
+        if not page_id:
+            fail(f"could not extract a page ID from {args.source}")
+        edited = last_edited(cli, page_id, args.timeout)
+        if args.since is None:
+            print(edited)
+        elif args.since == edited:
+            print(f"same {edited}")
+        else:
+            print(f"changed {args.since} -> {edited}")
+            sys.exit(EXIT_CHANGED)
+        return
+    # The edit time is read before the body: an edit made between the two calls then shows as a
+    # changed time at the next --edited check instead of hiding behind a newer stored time.
+    if (args.metadata or args.children) and not page_id:
+        fail("could not extract a page ID for metadata or child block fetch")
+
+    if args.metadata and page_id:
+        write_command_output(
+            [cli, "page", "retrieve", page_id, "--json"],
+            Path(args.metadata).expanduser(),
+            args.timeout,
+        )
+
     markdown_command = [cli, "markdown", "get", page_id or args.source]
     if args.output:
         output_path = Path(args.output).expanduser()
@@ -168,15 +222,6 @@ def main() -> None:
             end="",
         )
 
-    if (args.metadata or args.children) and not page_id:
-        fail("could not extract a page ID for metadata or child block fetch")
-
-    if args.metadata and page_id:
-        write_command_output(
-            [cli, "page", "retrieve", page_id, "--json"],
-            Path(args.metadata).expanduser(),
-            args.timeout,
-        )
 
     if args.children and page_id:
         write_command_output(

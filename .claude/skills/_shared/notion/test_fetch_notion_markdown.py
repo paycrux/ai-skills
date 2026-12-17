@@ -13,8 +13,12 @@ PAGE = "https://www.notion.so/team/Spec-0123456789abcdef0123456789abcdef"
 # A stand-in for @coastal-programs/notion-cli: knows `markdown get`, `whoami`; WHOAMI_FAIL=1 fakes a logged-out state.
 COASTAL = """#!/bin/sh
 case "$1 $2" in
-  "markdown get") case "$*" in *--help*) exit 0;; *) echo "# Spec"; exit 0;; esac;;
+  "markdown get") case "$*" in *--help*) exit 0;; *) [ -n "$CALLS" ] && echo "$*" >> "$CALLS"; echo "# Spec"; exit 0;; esac;;
   "whoami "*) [ -n "$WHOAMI_FAIL" ] && { echo "unauthorized" >&2; exit 1; }; echo ok; exit 0;;
+  "page retrieve") [ -n "$WHOAMI_FAIL" ] && { echo "unauthorized" >&2; exit 1; }
+    [ -n "$RETRIEVE_EXIT" ] && { echo "rate limited" >&2; exit "$RETRIEVE_EXIT"; }
+    [ -n "$CALLS" ] && echo "$*" >> "$CALLS"
+    echo '{"success": true, "data": {"object": "page", "last_edited_time": "'"$EDITED"'"}}'; exit 0;;
 esac
 exit 2
 """
@@ -74,6 +78,53 @@ class FetchNotionMarkdownTest(unittest.TestCase):
         p = self.run_script(PAGE, "--check-auth")
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertIn("# Spec", p.stdout)
+
+    def test_edited_prints_only_the_last_edited_time(self):
+        self.tool("notion-cli", COASTAL)
+        p = self.run_script(PAGE, "--edited", EDITED="2026-12-12T07:41:00.000Z")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(p.stdout.strip(), "2026-12-12T07:41:00.000Z")
+
+    def test_edited_makes_one_call_and_fetches_no_body(self):
+        self.tool("notion-cli", COASTAL)
+        calls = self.bin / "calls.txt"
+        p = self.run_script(PAGE, "--edited", EDITED="2026-12-12T07:41:00.000Z", CALLS=str(calls))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(len(calls.read_text().splitlines()), 1)
+        self.assertNotIn("# Spec", p.stdout)
+
+    def test_edited_matching_the_stored_time_exits_zero(self):
+        self.tool("notion-cli", COASTAL)
+        p = self.run_script(PAGE, "--edited", "--since", "2026-12-01T02:00:00.000Z", EDITED="2026-12-01T02:00:00.000Z")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn("same 2026-12-01T02:00:00.000Z", p.stdout)
+
+    def test_edited_differing_from_the_stored_time_exits_five(self):
+        self.tool("notion-cli", COASTAL)
+        p = self.run_script(PAGE, "--edited", "--since", "2026-12-01T02:00:00.000Z", EDITED="2026-12-12T07:41:00.000Z")
+        self.assertEqual(p.returncode, 5, p.stderr)
+        self.assertIn("changed 2026-12-01T02:00:00.000Z -> 2026-12-12T07:41:00.000Z", p.stdout)
+
+    def test_edited_while_logged_out_prints_the_login_command(self):
+        self.tool("notion-cli", COASTAL)
+        p = self.run_script(PAGE, "--edited", WHOAMI_FAIL="1")
+        self.assertEqual(p.returncode, 4, p.stderr)
+        self.assertIn(LOGIN, p.stderr)
+
+    def test_edited_retrieve_failure_never_exits_like_a_changed_page(self):
+        self.tool("notion-cli", COASTAL)
+        p = self.run_script(PAGE, "--edited", "--since", "2026-12-01T02:00:00.000Z", RETRIEVE_EXIT="5")
+        self.assertEqual(p.returncode, 1, p.stderr)
+
+    def test_metadata_is_read_before_the_body(self):
+        self.tool("notion-cli", COASTAL)
+        calls = self.bin / "calls.txt"
+        meta = self.bin / "meta.json"
+        p = self.run_script(PAGE, "--metadata", str(meta), EDITED="2026-12-12T07:41:00.000Z", CALLS=str(calls))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        order = [line.split()[0] for line in calls.read_text().splitlines()]
+        self.assertEqual(order, ["page", "markdown"])
+        self.assertIn("2026-12-12T07:41:00.000Z", meta.read_text())
 
 
 if __name__ == "__main__":

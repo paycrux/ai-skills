@@ -14,13 +14,13 @@ page · reading for tokens · legacy documents · earlier versions
   │ ├ feature.json · prd.md · issues/*.md
   │ └ index.html               the feature page                                     (generated)
   ├ <domain>/                  one per Figma top-level section, kebab-case English (gift, account-settings)
-  │ ├ domain.json              {"title", "kind": "screens|components", "figma", "nodes": [...], "paths": [...], "links": [...], "mockTheme": {...}}
+  │ ├ domain.json              {"title", "kind": "screens|components", "figma", "nodes": [...], "paths": [...], "links": [...], "prd": [...], "mockTheme": {...}}
   │ ├ screens.json             the domain's SOT map — see sot-map.md
   │ ├ tasks/<task-id>.json     one per task; the ID is the Jira key or a short English slug
   │ ├ images/                  Figma screenshots and structure XML
   │ ├ diagrams/                Archify flow diagrams: <task>-<slug>.json (candidate) + .html
   │ ├ verify/<task-id>.json    the fresh-context verifier's verdicts — `flow.py verify`
-  │ ├ prd.md                   PRD snapshot when one was fetched
+  │ ├ prd.md                   PRD snapshot when one was fetched — written whole by the fetch, never by hand
   │ ├ index.html               the domain's tasks and SOT map                       (generated)
   │ └ <task-id>/               index.html (every stage's conclusion) + 01-plan.html … 06-release.html, x-<id>-<key>.html for own stages (generated)
   │   └ share/                 copies to send outside, written only by `flow.py export` (generated)
@@ -29,6 +29,11 @@ page · reading for tokens · legacy documents · earlier versions
 
 - A domain folder is recognised by `domain.json`. `nodes` and `paths` are what `flow.py find` matches
   a new task against — add every Figma frame ID and source directory the domain covers.
+- `domain.json` `prd` lists where `prd.md` came from, one entry per Notion page:
+  `{"label": "주문서 기획서", "url": "…", "snapshot": "prd.md", "lastEdited": "2026-12-12T07:41:00.000Z"}`.
+  `lastEdited` is the page's `last_edited_time` when `prd.md` was last fetched. It is the value the
+  edit-time check compares against before every use of the PRD (SKILL.md Step 1 § Keep the PRD
+  current). A changed page is fetched again over `prd.md`; the earlier text stays only in git history.
 - One JSON file per task keeps two branches working on the same domain from conflicting when they
   merge. Only two tasks editing the same `screens.json` row conflict — and that is a real conflict.
   A conflict inside a generated page is never resolved by hand: take either side and `flow.py build`.
