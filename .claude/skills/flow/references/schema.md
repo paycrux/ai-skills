@@ -49,9 +49,10 @@ A slot not marked *repeat* holds one block: add rows to it instead of opening a 
 | `release` | `deploy` | checklist | 배포 | L1–L3 | |
 
 Checklist item `rows` take labels only from: `의도` · `결정` · `파일` · `SOT` · `재사용` · `패턴` · `테스트` ·
-`실패 커밋` · `증상` · `재현` · `원인` · `blocker`. `의도` and `결정` are drawn under the title as body lines,
+`실패 커밋` · `증상` · `재현` · `원인` · `blocker` · `stub`. `의도` and `결정` are drawn under the title as body lines,
 the rest small below in this order. Several rows with one label (two `결정`) are written in a
-row; the page shows the label once.
+row; the page shows the label once. A `stub` row (what is still missing behind an in-memory stub) draws
+the item 🟡 even when `done` and keeps the task from 05 완료 and `prune` until it is removed.
 
 Own stages (`<id>:<key>`) are free-form: their blocks keep their own titles and are not validated.
 
@@ -137,6 +138,7 @@ A cell holds plain lines, one fact per line, joined with `<br>`.
 | `row-twice` | Two rows with the same first cell in `scope`, `now` or `problem-fixes` |
 | `scope-value` | 이 작업 is not 함 / 안 함 / 질문 |
 | `row-label` | A checklist row label outside the list above |
+| `stub` | A 05 완료 stage marked `done` while an item still carries a `stub` row |
 | `screen-ref`, `plan-ref`, `conclusion-count` | The conclusion rules above |
 | `duplicate` | One sentence stated in two places (conclusion, table row, `결정` row, a grill decision). Keep it where it was applied and cite it by ID elsewhere |
 | `quote-split`, `same-columns` | One classification split in two. Blocks of one repeat slot (one scenario table per group) share their columns by design and are not reported |

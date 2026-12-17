@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.13.14] - 2026-12-16
+
+### Added
+
+- `flow` 체크리스트 항목에 `["stub", "<빠진 것>"]` 행을 추가함. API가 없어 in-memory stub으로 세운 항목에 이 행을 붙임
+- stub 행이 있는 항목은 `done`이어도 페이지에서 완료로 그리지 않음. 🟡 `stub · 실제로 쓸 수 없음` 배지와 노란 체크로 그림
+- stub 행이 남은 작업은 끝난 작업으로 치지 않음. `flow.py prune`은 거부하고, `flow.py check`는 05 완료를 `done`으로 둔 작업을 실패로 보고함
+- `flow.py current`와 기능 문서 페이지는 stub이 남은 작업을 `진행 중 (stub n건)`으로 보여 줌
+
 ## [0.13.13] - 2026-12-04
 
 ### Added

@@ -267,6 +267,13 @@ first — it walks the issue to 작업 중 one transition at a time.
   add a round, put a `["blocker", "[[R2-Q1]] …"]` row on the item, set `tasks` to `ask`, and **keep
   doing every item that does not depend on it**. Ask once, when the independent work is done.
 - Decisions made while building go on the item as a `결정` row and stay after it is checked.
+- An item built on an in-memory stub because its API does not exist yet gets a
+  `["stub", "<what is missing>"]` row (`["stub", "2차 인증 API 없음 — in-memory로 응답"]`). It can be
+  ticked, but it is not usable: the page draws it 🟡, `current` and the feature page show
+  `진행 중 (stub n건)`, and `check` / `prune` refuse 05 완료 while any stub row remains. Remove the row
+  only when the real API is wired in. When the PR has to merge on a stub, keep the row, say what is
+  missing in the PR, and leave 05 완료 `now`: the task stays 진행 중 until a later change wires the
+  real API, removes the row and finishes it. Never delete the row to finish.
 - Update the conclusion at each Phase boundary, in sentences.
 
 **A `버그 수정` task fixes test-first.** Phase 1 is the reproduction, and the fix is code only.
@@ -516,6 +523,7 @@ Where the rules meet the form:
 - **A revised answer is re-applied everywhere its `appliedTo` lists** before anything else continues
 - **Never invent user-facing text** — no copy in PRD or Figma means a question, with a `blocker`
 - **A blocker stops only its item** — independent work continues; ask once at a natural pause
+- **A stub is not done** — an item standing on an in-memory stub keeps its `stub` row until the real API replaces it
 - **A new problem in an unfinished task goes back to its `plan`** — investigation, `file:line`
   evidence, fix comparison table and recommendation as plan blocks; never `followUps`, never an external document
 - **Never write legacy documents** — anything under `docs/` outside a domain folder is read only

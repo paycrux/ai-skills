@@ -63,7 +63,7 @@ import migrate  # noqa: E402
 import render  # noqa: E402
 import share  # noqa: E402
 import workflow  # noqa: E402
-from model import (TASK_TYPES, column_groups, local_row, table_rows, CORE_KEYS, unconfirmed, unconfirmed_line, ITEM_ID, KINDS, REASON_BY, RESERVED_TASK_IDS, STAGE_KEYS, STAGE_TITLE, STATUSES,  # noqa: E402
+from model import (stubs, TASK_TYPES, column_groups, local_row, table_rows, CORE_KEYS, unconfirmed, unconfirmed_line, ITEM_ID, KINDS, REASON_BY, RESERVED_TASK_IDS, STAGE_KEYS, STAGE_TITLE, STATUSES,  # noqa: E402
                    domains_of, finished, frame_boxes, git, is_plugin_key, parse_ref, plain, read_json, scope, stage_skeleton, stages_state,
                    task_files, task_items, task_keys, task_state, walk_refs, write_json)
 
@@ -562,6 +562,8 @@ def check_task(f, domain, index, problems):
             problems.append(f"{rel} {k}: 완료인데 결론 문장이 없어요")
     if finished(t) and not t.get("pruned"):
         problems.append(f"{rel}: 끝난 작업인데 정리하지 않았어요 — flow.py prune {f}")
+    if (stages.get("done") or {}).get("status") == "done" and stubs(t):
+        problems.append(f"{rel}: stub {stubs(t)}건이 남았는데 05 완료로 표시했어요 — 실제 API로 바꾸고 stub 행을 지운 뒤 끝내요")
     now = [k for k, st in stages.items() if k != "grill" and st.get("status") == "now"]
     if len(now) > 1:
         problems.append(f"{rel}: 진행 중(now) 단계가 둘 이상이에요: {', '.join(now)}")
@@ -1301,6 +1303,8 @@ def cmd_current(args):
             for line in brief_head(t):
                 print(line)
             print(f"  작업 파일: {f.relative_to(top)}")
+            if stubs(t) and not t.get("pruned"):
+                print(f"  진행 중 (stub {stubs(t)}건) — 실제 API로 바꾸고 stub 행을 지워야 05 완료 · 정리를 할 수 있어요")
             if finished(t) and not t.get("pruned"):
                 print(f"  끝났는데 정리 전 — flow.py prune {f.relative_to(top)}")
             elif stages_state(t) == "done" and not t.get("pruned"):
@@ -1352,6 +1356,9 @@ KEEP_ROWS = ("결정", "파일", "테스트", "실패 커밋")
 
 def cmd_prune(args):
     task = read_json(args.task)
+    if stubs(task):
+        sys.exit(f"{task['id']}: 진행 중 (stub {stubs(task)}건) — in-memory stub으로 세운 항목은 끝난 게 아니에요. "
+                 "실제 API로 바꾸고 stub 행을 지운 뒤 정리해요")
     if not finished(task):
         if "done" not in (task.get("stages") or {}):
             sys.exit(f"{task['id']}: 05 완료 단계가 없어요 — 구현만으로는 끝난 작업이 아니에요. "

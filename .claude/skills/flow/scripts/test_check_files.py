@@ -217,6 +217,72 @@ class PruneTimingTest(unittest.TestCase):
         self.assertNotIn("끝났는데", self.current())
 
 
+class StubItemTest(unittest.TestCase):
+    """An item built on an in-memory stub stays unfinished even when ticked: the page draws it 🟡 and the
+    task cannot reach 05 완료 or be pruned until the stub row is removed."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.fx = Fixture(self.tmp.name)
+        self.fx.plan("done", [item("P1-1", "src/a.ts", extra=[["stub", "2차 인증 API가 아직 없음"]]) | {"done": True},
+                              item("P1-2", "src/b.ts") | {"done": True}])
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def card(self, iid):
+        page = (self.fx.docs / "d" / "t" / "03-tasks.html").read_text()
+        start = page.index(f'<li id="{iid}"')
+        return page[start:page.index("</li>", start)]
+
+    def test_ticked_stub_item_is_drawn_yellow_not_done(self):
+        stub, real = self.card("P1-1"), self.card("P1-2")
+        self.assertIn("🟡", stub)
+        self.assertIn("2차 인증 API가 아직 없음", stub)
+        self.assertNotIn('class="done"', stub)
+        self.assertIn('class="done"', real)
+        self.assertNotIn("🟡", real)
+
+    def test_stub_row_passes_the_row_label_check(self):
+        self.assertNotIn("행 라벨 'stub'", self.fx.check().stdout)
+
+    def test_stub_blocks_prune_and_shows_in_progress(self):
+        finish(self.fx)
+        p = flow(self.fx.root, "prune", str(self.fx.task))
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("stub 1건", p.stderr)
+        r = self.fx.check()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("stub 1건", r.stdout)
+        self.assertNotIn("정리하지 않았어요", r.stdout)
+        out = flow(self.fx.root, "current", str(self.fx.root)).stdout
+        self.assertIn("진행 중 (stub 1건)", out)
+        self.assertNotIn("끝났는데 정리 전", out)
+
+    def test_current_keeps_the_stage_hint_beside_the_stub_count(self):
+        out = flow(self.fx.root, "current", str(self.fx.root)).stdout
+        self.assertIn("진행 중 (stub 1건)", out)
+        self.assertIn("구현만 끝남", out)
+
+    def test_removing_the_stub_row_lets_the_task_finish(self):
+        finish(self.fx)
+        t = json.loads(self.fx.task.read_text())
+        it = t["stages"]["tasks"]["blocks"][0]["items"][0]
+        it["rows"] = [r for r in it["rows"] if r[0] != "stub"]
+        self.fx.task.write_text(json.dumps(t, ensure_ascii=False))
+        p = flow(self.fx.root, "prune", str(self.fx.task))
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+
+    def test_feature_page_counts_stub_items(self):
+        self.assertEqual(flow(self.fx.root, "feature", str(self.fx.docs), "gift", "--title", "선물", "--root", "main").returncode, 0)
+        fd = self.fx.docs / "features" / "gift"
+        f = json.loads((fd / "feature.json").read_text())
+        f["rows"] = [{"id": "shop", "title": "기프트샵", "domain": "d", "task": "t", "approved": True}]
+        (fd / "feature.json").write_text(json.dumps(f, ensure_ascii=False))
+        flow(self.fx.root, "build", str(self.fx.docs))
+        self.assertIn("진행 중 (stub 1건)", (fd / "index.html").read_text())
+
+
 class RecommendedReasonTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
