@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.13.19] - 2026-12-18
+
+### Fixed
+
+- `ai-skills version`: 설치본 버전이 원격보다 높으면 "업데이트 가능: v0.14.0 → v0.13.18"처럼 거꾸로 안내하던 문제를 고침. #46이 0.14.0으로 올렸다가 #47이 0.13.17로 내린 사이에 업데이트한 사람이 이 경우임. 이제 "원격 버전이 v0.13.18로 낮아졌습니다"라고 알리고 `ai-skills update`로 다시 설치하라고 안내함. `ai-skills update`는 지금도 0.13.x로 다시 설치함
+
 ## [0.13.18] - 2026-12-18
 
 ### Changed

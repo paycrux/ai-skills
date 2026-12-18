@@ -234,6 +234,10 @@ cmd_version() {
     warn "원격 버전을 확인하지 못했습니다."
   elif [[ "$local_ver" == "$remote_ver" ]]; then
     ok "이미 최신입니다 (v${local_ver})"
+  elif [[ "$(printf '%s\n' "$local_ver" "$remote_ver" | sort -V | tail -1)" == "$local_ver" ]]; then
+    # The remote lowered its version (0.14.0 shipped by mistake, then main went back to 0.13.x).
+    # `update` still fast-forwards the clone, so the fix is the same command.
+    warn "원격 버전이 v${remote_ver}로 낮아졌습니다 (설치됨 v${local_ver}). 'ai-skills update' 를 실행해 v${remote_ver}로 다시 설치하세요."
   else
     warn "업데이트 가능: v${local_ver} → v${remote_ver}. 'ai-skills update' 를 실행하세요."
   fi
