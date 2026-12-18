@@ -118,13 +118,18 @@ shift 2
 # Claude Code's command parser ask for approval even in bypassPermissions mode.
 body_file=""
 if [ "$1" = "--from-body" ]; then
-  ext_pattern="$(printf '%s\n' "$FILE_TYPES" | awk 'NF { printf "%s%s", sep, $1; sep = "|" }')"
   [ -f "${2-}" ] || { echo "Body file not found: ${2-}" >&2; exit 1; }
   body_file="$(cd "$(dirname "$2")" && pwd -P)/$(basename "$2")"
   set --
+  # Read only the three places the skill writes a local path: <img src="...">, a markdown link or
+  # image ](...), and a path alone on its line. A path inside a sentence is prose, never an upload.
   while IFS= read -r path; do
-    set -- "$@" "$path"
-  done < <(grep -oiE "(^|[\"'(= ])/[^\"' ()<>]+\.($ext_pattern)" "$body_file" | sed -E 's#^[^/]##' | awk '!seen[$0]++')
+    [ -n "$(file_type "$path")" ] && set -- "$@" "$path"
+  done < <(perl -ne '
+    while (/<img\b[^>]*\bsrc="(\/[^"]+)"/g) { print "$1\n" }
+    while (/\]\((\/[^)\s]+)\)/g) { print "$1\n" }
+    print "$1\n" if /^\s*(\/\S+)\s*$/;
+  ' "$body_file" | awk '!seen[$0]++')
   [ "$#" -gt 0 ] || { echo "No local file paths in $body_file" >&2; exit 1; }
 fi
 sources=("$@")
@@ -155,11 +160,10 @@ for img in "$@"; do
   images+=("$(cd "$(dirname "$img")" && pwd -P)/$(basename "$img")")
 done
 
-# playwright-cli only lets the page touch files under the directory it was started from
-cd "$(dirname "${images[0]}")"
-
 
 open_session "https://github.com/$REPO/issues/$ISSUE"
+# Close the browser on every exit, so a failed upload never leaves the profile locked for the retry.
+trap '"${PW[@]}" close >/dev/null 2>&1 || true' EXIT
 
 REPO_ID="$(gh api "repos/$REPO" --jq .id)"
 

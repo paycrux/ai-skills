@@ -284,7 +284,9 @@ recordings heading sections under `## 구현 화면` instead:
    "${CLAUDE_SKILL_DIR}/scripts/upload-files.sh" "$REPO" {PR_NO} --from-body "{REPO_ROOT}/.pr-body.tmp.md"
    ```
 
-   The script reads the local paths with an extension from its table, uploads each once in the
+   The script reads local paths only where the table above puts them — `<img src="…">`, a
+   markdown link `[…](…)`, and a path alone on its line. A path inside a sentence stays untouched,
+   so a log or config path mentioned in prose is never uploaded. It uploads each file once in the
    order they appear, prints one `https://github.com/user-attachments/assets/...` URL per line, and
    writes the URLs back into the body in place of the paths. Never collect the paths into a shell
    array yourself: zsh array syntax such as `${(f)...}` cannot be parsed by Claude Code, which then

@@ -54,6 +54,8 @@ rebases or pushes.
    `{FROM}` since `{TO}` (from `git log --first-parent --format=%s origin/{TO}..origin/{FROM}`,
    the `(#N)` suffix kept as the link), nothing else. Show it through the usual Confirm and create
    step, then `gh pr create --head {FROM} --base {TO} --body-file {REPO_ROOT}/.pr-body.tmp.md`.
+   Confirm and create and its Clean up run as usual, with `HEAD_BRANCH` = `{FROM}` and
+   `PR_BASE` = `{TO}`; step 2 above already did the open-PR check.
 5. A check failing or `mergeStateStatus` other than `CLEAN` → report it and stop without merging.
    Otherwise, `POLICY_PROMOTE_MERGE` is `merge` → `gh pr merge <url> --merge` (a regular merge commit: a
    squash copies the commits under new SHAs, so the two roots diverge and the next promotion conflicts). Never `--delete-branch`. `none` →

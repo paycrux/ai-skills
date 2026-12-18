@@ -219,4 +219,23 @@ else
   failures=$((failures + 1))
 fi
 
+# --from-body reads only the places the skill writes a path: <img src>, a markdown link or image,
+# and a path alone on its line. A path in a sentence is prose and must never be uploaded.
+printf 'secret' > "$WORK/img/debug.log"
+printf 'x' > "$WORK/img/shot.mdx"
+cat > "$WORK/prose-body.md" <<EOF
+로그는 $WORK/img/debug.log 에 있음
+<img src="$WORK/img/shot.png" width="200" />
+설정은 ($WORK/img/shot.mdx) 참고
+EOF
+: > "$types_log"
+out="$(PATH="$WORK/bin:$PATH" FAKE_LOGIN=octocat FAKE_TYPES_LOG="$types_log" bash "$SCRIPT" owner/repo 7 --from-body "$WORK/prose-body.md" 2>/dev/null)"
+code=$?
+if [ "$code" = 0 ] && [ "$(cat "$types_log")" = "shot.png image/png" ] && grep -q "로그는 $WORK/img/debug.log 에 있음" "$WORK/prose-body.md"; then
+  echo "pass: --from-body ignores paths in prose and extensions that only start like a known one"
+else
+  echo "FAIL: --from-body prose paths (exit $code; uploaded '$(cat "$types_log")')"
+  failures=$((failures + 1))
+fi
+
 [ "$failures" -eq 0 ]
