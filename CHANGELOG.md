@@ -6,6 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.13.18] - 2026-12-18
+
+### Changed
+
+- `rules/*.md`: 세 룰 파일 맨 위에 Claude Code의 `paths` 설정을 넣음. 룰이 모든 세션에 들어가지 않고, 맞는 파일을 열거나 고칠 때만 읽힘
+
+| 룰 | 읽히는 파일 |
+|---|---|
+| `writing` | `.md` · `.html` |
+| `react-typescript` | `.ts` · `.tsx` · `.js` · `.jsx` |
+| `frontend-design` | `.tsx` · `.jsx` · `.css` · `.scss` · `.html` |
+
+- `install.sh`: Cursor `.mdc`로 바꿀 때 원본의 `paths` 머리말을 떼고 Cursor 머리말만 붙임. CRLF로 저장된 파일도 뗌. Codex는 룰을 그대로 복사하므로 머리말이 남음
+- `CLAUDE.md`: 채팅으로 바로 쓰는 PR 본문 · Slack 초안 · 보고 · 요약 전에는 `rules/writing.md`를 직접 읽으라는 줄을 넣음. `writing`은 `.md` · `.html` 파일을 다룰 때만 저절로 읽히기 때문
+
+### Fixed
+
+- `scripts/bump-version.py`: 항목을 버전 제목 아래로 옮길 때 표 앞뒤의 빈 줄을 지우던 문제를 고침. 빈 줄이 없으면 표가 바로 위 항목의 글자로 보였음. 0.13.16 항목의 표도 다시 띄움
+
 ## [0.13.17] - 2026-12-18
 
 ### Fixed
@@ -24,11 +43,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - 예전 스크립트는 png·jpg·gif·webp 말고는 형식을 `application/octet-stream`으로 보냈음. GitHub가 "extension does not match the content type"으로 거절했음
 - 이제 확장자마다 맞는 형식을 보냄. 목록은 GitHub 공식 문서의 첨부 파일 목록을 따름. 실제로 올려 본 것은 png·mp4·html
 - 목록에 없는 확장자와 크기 한도를 넘은 파일은 브라우저를 열기 전에 멈춤
+
 | 종류 | 한도 |
 |---|---|
 | 이미지 | 10MB |
 | 동영상(mp4·mov·webm) | 무료 플랜 10MB, 유료 플랜 100MB |
 | 그 밖의 파일 | 25MB |
+
 - `references/screenshots.md` 7단계를 업로드 절차의 정본으로 삼음. 동영상은 주소를 한 줄에 단독으로 둬야 재생기로 보임. 표 안에서는 링크로만 보임
 - 비공개 저장소에 올린 파일은 저장소 권한이 있는 사람만 열 수 있다는 안내를 넣음
 - 사전 리뷰는 직접 고친 변경, `/flow` 작업, `--finish` 모두 `/code-review medium`으로 함. `--finish`가 `low`로 돌던 것을 바꿈

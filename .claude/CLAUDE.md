@@ -27,3 +27,10 @@ All code changes are executed directly in the main conversation. Do not spawn su
 - Follow `.claude/rules/react-typescript.md` for frontend code
 - Follow existing patterns discovered in codebase exploration
 - When using `/flow`, the skill orchestrates phases — but code is written directly, not delegated
+
+## Writing Rules
+
+`rules/writing.md` loads by itself only when a `.md` or `.html` file is read or edited (its `paths`
+frontmatter). Prose written straight into the chat never opens such a file: a PR body, a Slack
+draft, a report or a summary. Read `rules/writing.md` (in `~/.claude/rules/` or the project's
+`.claude/rules/`) before writing one of those.

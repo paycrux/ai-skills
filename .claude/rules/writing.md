@@ -1,3 +1,9 @@
+---
+paths:
+  - "**/*.md"
+  - "**/*.html"
+---
+
 # Writing Rules (documents and conversation)
 
 > The canonical version of the `## Communication Style` block that `/flow`
