@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-## [0.14.1] - 2026-12-18
+## [0.13.17] - 2026-12-18
 
 ### Fixed
 
@@ -16,7 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - 기획 공유본(`flow.py export --to plan`)의 HTML과 Markdown도 같은 순서로 그림
 - `SKILL.md` Step 3와 `references/questions.md` § Draw the cases first에 질문과 행을 1:1로 붙여 그린다는 규칙을 적음. 이 배치를 얻으려고 블록을 행 하나짜리로 쪼개지 않아도 됨
 
-## [0.14.0] - 2026-12-18
+## [0.13.16] - 2026-12-18
 
 ### Changed
 
