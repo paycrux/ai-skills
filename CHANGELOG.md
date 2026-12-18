@@ -6,6 +6,40 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-18
+
+### Changed
+
+- `git-pr`: 업로드 스크립트 이름을 `upload-images.sh`에서 `upload-files.sh`로 바꿈. 이미지뿐 아니라 동영상과 파일도 올림
+- 예전 스크립트는 png·jpg·gif·webp 말고는 형식을 `application/octet-stream`으로 보냈음. GitHub가 "extension does not match the content type"으로 거절했음
+- 이제 확장자마다 맞는 형식을 보냄. 목록은 GitHub 공식 문서의 첨부 파일 목록을 따름. 실제로 올려 본 것은 png·mp4·html
+- 목록에 없는 확장자와 크기 한도를 넘은 파일은 브라우저를 열기 전에 멈춤
+| 종류 | 한도 |
+|---|---|
+| 이미지 | 10MB |
+| 동영상(mp4·mov·webm) | 무료 플랜 10MB, 유료 플랜 100MB |
+| 그 밖의 파일 | 25MB |
+- `references/screenshots.md` 7단계를 업로드 절차의 정본으로 삼음. 동영상은 주소를 한 줄에 단독으로 둬야 재생기로 보임. 표 안에서는 링크로만 보임
+- 비공개 저장소에 올린 파일은 저장소 권한이 있는 사람만 열 수 있다는 안내를 넣음
+- 사전 리뷰는 직접 고친 변경, `/flow` 작업, `--finish` 모두 `/code-review medium`으로 함. `--finish`가 `low`로 돌던 것을 바꿈
+- PR을 만들기 전에 같은 브랜치의 열린 PR을 확인함. 있으면 새 PR을 만들지 않음
+
+### Added
+
+- `git-pr --promote`: 공유 루트를 다음 루트로 올리는 PR을 만듦(예: `staging` → `main`). 일반 머지 커밋으로만 머지함. 정책 파일의 `promote` 항목에서 두 브랜치를 읽음
+- `upload-files.sh --from-body <본문 파일>`: 본문에서 로컬 경로를 찾아 올림. 올린 주소로 본문의 경로를 바꿔 씀
+- `upload-files.sh --check-login <owner/repo>`: 업로드 세션에 로그인한 GitHub 사용자를 출력함. 로그인이 없으면 exit 3과 로그인 명령을 냄
+- 고정 브라우저 프로필이 없으면 `playwright-cli` 캐시에 남은 예전 세션 프로필을 복사해 로그인을 살림
+- `scripts/upload-files.test.sh`: 가짜 `playwright-cli`·`gh`·`curl`로 업로드 스크립트를 검사함
+
+### Fixed
+
+- 업로드 정책을 GitHub에 직접 요청함. 새 PR 페이지에는 `file-attachment` 요소가 없어서, 로그인된 세션도 로그인 안 됨으로 판단하던 문제를 고침
+
+### Migration
+
+- `scripts/upload-images.sh`를 직접 부르던 곳이 있으면 `upload-files.sh`로 바꾸세요. 설치 스크립트가 예전 파일을 지웁니다
+
 ## [0.13.15] - 2026-12-18
 
 ### Changed

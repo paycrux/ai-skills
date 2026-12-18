@@ -1,7 +1,7 @@
 ---
 name: git-pr
-description: "Full Git PR workflow: choose git-only, PR-only, or both. Claude may invoke it itself when the user asks to push a branch or open a PR, and /flow invokes it at 05 완료 once the user agrees to a PR — the draft is always shown for confirmation before anything is created. Branch modes: create fresh branch from base, or commit/push current branch with optional suffix sub-branch and rebase. Handles staged and unstaged changes. Use /git-pr [--finish] [--mode git|pr|both] [--new <name>] [--suffix <dev|stg>] [--base <branch>] [--no-rebase] [--also-pr <branch>] [--preview] [--issue <no>] [--no-issue] [--review|--no-review] [--shots <both|after|none>] [--draft|--ready]"
-argument-hint: "[--finish] [--mode git|pr|both] [--new <name>] [--suffix <dev|stg>] [--base <branch>] [--no-rebase] [--also-pr <branch>] [--preview] [--issue <no>] [--no-issue] [--review|--no-review] [--shots <both|after|none>] [--draft|--ready]"
+description: "Full Git PR workflow: choose git-only, PR-only, or both. Claude may invoke it itself when the user asks to push a branch or open a PR, and /flow invokes it at 05 완료 once the user agrees to a PR — the draft is always shown for confirmation before anything is created. Branch modes: create fresh branch from base, or commit/push current branch with optional suffix sub-branch and rebase. Handles staged and unstaged changes. Use /git-pr [--finish] [--promote] [--mode git|pr|both] [--new <name>] [--suffix <dev|stg>] [--base <branch>] [--no-rebase] [--also-pr <branch>] [--preview] [--issue <no>] [--no-issue] [--review|--no-review] [--shots <both|after|none>] [--draft|--ready]"
+argument-hint: "[--finish] [--promote] [--mode git|pr|both] [--new <name>] [--suffix <dev|stg>] [--base <branch>] [--no-rebase] [--also-pr <branch>] [--preview] [--issue <no>] [--no-issue] [--review|--no-review] [--shots <both|after|none>] [--draft|--ready]"
 allowed-tools: Bash, AskUserQuestion, Read, Write, Edit, Skill, Grep, Glob
 ---
 
@@ -25,13 +25,39 @@ ask, and show the base in the draft so the user can still correct it.
 - mode `both`, current branch, no suffix, rebase onto `POLICY_BASE`
 - working tree: stage everything (`git add -A`) and commit without asking which files — the user's
   global rule; write the Korean commit message yourself from the diff
-- pre-PR review runs without asking, at level `low` (`/code-review low`)
+- pre-PR review runs without asking, at level `medium` (`/code-review medium`)
 - after the PR is created: `POLICY_MERGE` is `squash` → `gh pr merge <url> --squash --delete-branch`
   then `git switch {PR_BASE} && git pull --ff-only`; `none` → stop at the PR
 
 `--finish` needs `POLICY_BASE`. Without it, ask for the base once and offer to save it to the policy
 file. The draft confirmation (Confirm and create) still runs — `--finish` removes questions, never
 that check.
+
+### `--promote` — promote one shared root into the next
+
+`--promote`, or the user saying 승격해줘 / staging → main 올려줘 / main에 반영 PR, opens the PR
+that carries a shared root into the next one (`staging` → `main`, `develop` → `main`). The
+policy's `promote` entry (`POLICY_PROMOTE_FROM`, `POLICY_PROMOTE_TO`, `POLICY_PROMOTE_MERGE`, see
+**Branch policy**) names both roots. No entry → ask for the two branches once and offer to save
+them to the policy file. `--promote` skips Step 1 and every branch step below: it never commits,
+rebases or pushes.
+
+1. `git fetch origin {FROM} {TO}`. Nothing in `origin/{TO}..origin/{FROM}` → say
+   `"{FROM}의 변경이 이미 {TO}에 모두 들어가 있어요."` and stop.
+2. An open PR from `{FROM}` to `{TO}` already exists (`gh pr list --head {FROM} --base {TO}
+   --state open`) → show its URL, title and checks (`gh pr view <url> --json
+   title,mergeStateStatus,statusCheckRollup`), ask `"열려 있는 승격 PR을 머지할까요?"` with
+   `["머지", "그대로 두기"]`, and go to step 5 only on `머지`.
+3. No commit, rebase or push: both branches are shared roots. Skip the pre-PR review — every
+   change already passed review on its way into `{FROM}`. Skip screenshots and drift.
+4. Draft: title `{FROM} → {TO} 반영 ({M}/{D})`, `{M}/{D}` being today's month and day (`12/17`). Body: under `## 변경사항`, one bullet per PR merged into
+   `{FROM}` since `{TO}` (from `git log --first-parent --format=%s origin/{TO}..origin/{FROM}`,
+   the `(#N)` suffix kept as the link), nothing else. Show it through the usual Confirm and create
+   step, then `gh pr create --head {FROM} --base {TO} --body-file {REPO_ROOT}/.pr-body.tmp.md`.
+5. A check failing or `mergeStateStatus` other than `CLEAN` → report it and stop without merging.
+   Otherwise, `POLICY_PROMOTE_MERGE` is `merge` → `gh pr merge <url> --merge` (a regular merge commit: a
+   squash copies the commits under new SHAs, so the two roots diverge and the next promotion conflicts). Never `--delete-branch`. `none` →
+   stop at the PR. Report the URL and whether it merged.
 
 ## Step 1: Choose the operation
 
@@ -303,7 +329,7 @@ If there is only one group, omit the `##` heading and write the bullets directly
 
 **R2 — Prose and bullets only. No diagrams.**
 
-The PR body carries no mermaid blocks or ASCII art. Images appear only as screenshot cells in the `## 구현 화면` table, produced by [Capture screenshots]. If a flow is too tangled to state in bullets, that is a signal to split the group — not to draw it.
+The PR body carries no mermaid blocks or ASCII art. Images appear only as screenshot cells in the `## 구현 화면` table, produced by [Capture screenshots]. Videos and files the user hands over (a screen recording, an HTML report) also go under `## 구현 화면`, placed as step 7 of `references/screenshots.md` says: a video alone on its own line, a file as a link. If a flow is too tangled to state in bullets, that is a signal to split the group — not to draw it.
 
 **R3 — Bullet form.**
 `{대상} — {무엇이 어떻게}`, ending in a noun phrase. State only what the diff shows. Do not describe intent, expected benefit, or effort.
@@ -349,7 +375,7 @@ Before showing the draft, offer a review of the branch changes:
 - options: `["리뷰 실행", "건너뛰기 — 바로 초안 확인"]`
 
 Skip this step entirely when `--no-review` is in `$ARGUMENTS`; run it without asking when
-`--review` or `--finish` is (`--finish` runs `/code-review low`). Also skip it when `FLOW_TASK`'s 05 완료 checklist has D3 (`/code-review` and its critical fixes)
+`--review` or `--finish` is. Every path — a direct change or a `/flow` task, with or without `--finish` — runs `/code-review medium`: this is the one review level, and `low` can stop after reading a few hunks. Also skip it when `FLOW_TASK`'s 05 완료 checklist has D3 (`/code-review` and its critical fixes)
 and D4 (tests again after them) ticked — `/flow` already reviewed and re-tested this branch; say so
 in one line.
 
@@ -358,7 +384,7 @@ an accelerator, not the mechanism:
 
 | Host | Method |
 |---|---|
-| `/code-review` available | Invoke it. Also invoke `/security-review` when the diff touches auth, permissions, payments, secrets, or user-supplied input reaching a query or a shell |
+| `/code-review` available | Invoke it as `/code-review medium` — always pass the level, because a bare `/code-review` reuses whatever level was typed last. Also invoke `/security-review` when the diff touches auth, permissions, payments, secrets, or user-supplied input reaching a query or a shell |
 | No built-in review (Cursor, Codex, ...) | Read `git diff origin/{PR_BASE}..{HEAD_BRANCH}` and review it against the checklist below |
 
 Fallback checklist — one pass over the diff, reporting only what you can point at a line for:
@@ -390,7 +416,9 @@ Run only when the `## 구현 화면` trigger (R7) is met. It runs after the revi
 
 When capturing, follow `${CLAUDE_SKILL_DIR}/references/screenshots.md` through step 6: it picks the screens, asks whether to capture Before, captures and verifies each image, and fills the table with local paths. Upload happens at [Create the PR].
 
-Set `HAS_SHOTS = true` when at least one image landed in the table.
+When the user hands over videos or files for the PR, write their local paths into the body as step 7 of `references/screenshots.md` places them ("Where videos and files go in the body"). Never tell the user to drag a video into the PR page: the script uploads videos and files the same way it uploads images.
+
+Set `HAS_UPLOADS = true` when the body holds at least one local path to upload: a screenshot in the table, a video, or a file.
 
 ---
 
@@ -465,13 +493,22 @@ On confirmation, re-read `.pr-preview.md` one final time, and write everything a
 
 #### Create the PR
 
+First check for an open PR from the same branch:
+
+```bash
+gh pr list --head {HEAD_BRANCH} --base {PR_BASE} --state open --json url -q '.[].url'
+```
+
+A URL there means the push already updated that PR: never open a second one. Offer to replace its
+body with the confirmed draft (`gh pr edit <url> --body-file ...`), and report its URL.
+
 **Primary PR:**
 
 ```bash
 gh pr create --head {HEAD_BRANCH} --base {PR_BASE} --title "{TITLE}" --body-file "{REPO_ROOT}/.pr-body.tmp.md"
 ```
 
-Add `--draft` when `PR_STATE` is `draft` or `HAS_SHOTS` is true. When `HAS_SHOTS` is true, follow step 7 of `${CLAUDE_SKILL_DIR}/references/screenshots.md`: upload the images, swap local paths for URLs, `gh pr edit`, then `gh pr ready` — skip `gh pr ready` when `PR_STATE` is `draft`. The secondary PR is created only after that, from the finished body.
+Add `--draft` when `PR_STATE` is `draft` or `HAS_UPLOADS` is true. When `HAS_UPLOADS` is true, follow step 7 of `${CLAUDE_SKILL_DIR}/references/screenshots.md`: upload the files, swap local paths for URLs, `gh pr edit`, then `gh pr ready` — skip `gh pr ready` when `PR_STATE` is `draft`. The secondary PR is created only after that, from the finished body.
 
 **Secondary PR** (only when an additional PR was requested; add `--draft` when `PR_STATE` is `draft`):
 
@@ -487,7 +524,7 @@ Only after every requested PR has been created successfully:
 rm -f "{REPO_ROOT}/.pr-body.tmp.md" "{REPO_ROOT}/.pr-preview.md"
 ```
 
-When `HAS_SHOTS` is true and `PR_STATE` is `ready`, the PR must also be published (`gh pr ready`) before cleanup; delete the shots directory named in `references/screenshots.md` at the same time.
+When `HAS_UPLOADS` is true and `PR_STATE` is `ready`, the PR must also be published (`gh pr ready`) before cleanup; delete the shots directory named in `references/screenshots.md` at the same time.
 
 If `gh pr create` fails, leave both files in place, report the error in Korean, and let the user retry from the existing preview.
 
@@ -523,7 +560,8 @@ Summarize the completed work in Korean:
 - Never delete remote branches
 - Use `--force-with-lease` — never bare `--force`
 - Never write the branch policy into a repository; it lives only in `~/.config/git-pr/branch-policy.json`
-- Merge right after creation only under `--finish` with `POLICY_MERGE` = `squash`, or when the user asks
+- Merge right after creation only under `--finish` with `POLICY_MERGE` = `squash`, under `--promote` with `POLICY_PROMOTE_MERGE` = `merge`, or when the user asks
+- Merge a promotion PR only with `--merge`, never `--squash`, and never delete its head branch
 - If rebase has conflicts, resolve them (Read conflicting files → Edit to fix → `git add` → `git rebase --continue`); only abort if resolution is impossible
 - Always return to `{ORIGIN_BRANCH}` after sub-branch work
 - Only auto-stage with explicit user confirmation (`전체 스테이징 후 커밋`) — `--finish` counts as that confirmation
@@ -534,11 +572,12 @@ Summarize the completed work in Korean:
 - Follow the PR body authoring rules (R1–R7); they override any habit of filling every section
 - Never write `없음`, an empty checklist, or an empty table — delete the section instead
 - Never leave an unexplained internal term in the body — explain it in a sentence or drop the point to one line (R6)
-- Never put a mermaid block or ASCII art in the PR body; images go only in the `구현 화면` table via [Capture screenshots]
+- Never put a mermaid block or ASCII art in the PR body; images go only in the `구현 화면` table via [Capture screenshots], videos and files under `구현 화면` as `references/screenshots.md` step 7 places them
 - Always pass the PR body with `--body-file`, never `--body "{BODY}"`
 - Never `git add` or commit `.pr-preview.md` / `.pr-body.tmp.md`; delete them only after the PRs are created
 - Fill every `구현 화면` cell a capture produced; leave a cell blank only when its capture failed, and report why
-- Never publish a PR whose body still holds a local image path — keep it as a draft until the upload succeeds
+- Never publish a PR whose body still holds a local file path — keep it as a draft until the upload succeeds
+- Upload images, videos and files only through `references/screenshots.md` step 7 — it is the one upload procedure
 - Always return to `HEAD_BRANCH` after a Before capture, even when the capture failed
 - Never claim a test was run or a scenario was verified unless `FLOW_TASK` records it — a ticked `P<n>-V` item, a ticked 04 검증 item, or a `pass` verdict in `docs/<domain>/verify/<task>.json` (legacy plans: `tasks.html` / `tasks.md`)
 - If `gh` is not installed, stop and tell the user in Korean

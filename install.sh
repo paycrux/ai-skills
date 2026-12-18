@@ -9,7 +9,7 @@ set -euo pipefail
 REPO_URL="https://github.com/paycrux/ai-skills.git"
 MARKER_START="<!-- AI-SKILLS:START -->"
 MARKER_END="<!-- AI-SKILLS:END -->"
-VERSION="0.13.15"
+VERSION="0.14.0"
 
 # Permanent state directory (persists across installs so `ai-skills update` works)
 AI_SKILLS_HOME="$HOME/.ai-skills"
@@ -416,8 +416,8 @@ cleanup_legacy_agents() {
 }
 
 # ─────────────────────────────────────────────
-# Helper: clean up scripts that moved into skills/_shared/
-# (fetch_notion_markdown.py was duplicated in create-prd and notion-do)
+# Helper: clean up scripts that moved or were renamed
+# (fetch_notion_markdown.py moved to skills/_shared/notion/; git-pr's upload-images.sh became upload-files.sh)
 # ─────────────────────────────────────────────
 cleanup_moved_scripts() {
   local skills_dir="$1/skills"
@@ -428,6 +428,7 @@ cleanup_moved_scripts() {
   local moved_paths=(
     "create-prd/scripts/fetch_notion_markdown.py"
     "notion-do/scripts/fetch_notion_markdown.py"
+    "git-pr/scripts/upload-images.sh"
   )
 
   local cleaned=0
@@ -446,7 +447,7 @@ cleanup_moved_scripts() {
   done
 
   if [[ $cleaned -gt 0 ]]; then
-    ok "Cleaned up ${cleaned} duplicated scripts (fetch_notion_markdown.py moved to skills/_shared/notion/ in v0.10.0)"
+    ok "Cleaned up ${cleaned} moved or renamed scripts"
   fi
 }
 

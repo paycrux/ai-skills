@@ -84,8 +84,13 @@ A personal file, never committed to any repository: `~/.config/git-pr/branch-pol
 `owner/repo` to the branch PRs target and whether the PR is merged right after it is created.
 
 ```json
-{ "repos": { "owner/repo": { "base": "staging", "merge": "none" } } }
+{ "repos": { "owner/repo": { "base": "staging", "merge": "none",
+  "promote": { "from": "staging", "to": "main", "merge": "merge" } } } }
 ```
+
+`promote` is optional and only `--promote` reads it: the shared root that is promoted (`from`), the
+one it goes into (`to`), and whether the promotion PR is merged right after it is created (`merge`
+for a regular merge commit, `none` to stop at the PR).
 
 1. Find the repository key:
 
@@ -109,3 +114,5 @@ A personal file, never committed to any repository: `~/.config/git-pr/branch-pol
 
 4. Store `POLICY_BASE` and `POLICY_MERGE` (`none` or `squash`). `--base` in `$ARGUMENTS` always wins
    over `POLICY_BASE`.
+5. Store `POLICY_PROMOTE_FROM`, `POLICY_PROMOTE_TO` and `POLICY_PROMOTE_MERGE` (`merge` or `none`)
+   from `promote`, or leave them empty.
