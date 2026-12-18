@@ -945,6 +945,70 @@ class QuestionCardTest(unittest.TestCase):
         self.assertIn('<ul class="decided"><li>A로 해요.</li><li>B는 안 해요.</li></ul>', card)
 
 
+class QuestionUnderItsRowTest(unittest.TestCase):
+    """On the question page each open question card sits right under the case row it points at — by the
+    row's ask, its status chip, or a [[C…]] reference in its 케이스 context — inside the same table."""
+
+    def page(self, blocks, questions, share=None):
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = Fixture(tmp)
+            t = json.loads(fx.task.read_text())
+            opts = [{"value": "a", "label": "A"}, {"value": "b", "label": "B"}]
+            t["stages"]["grill"] = {"blocks": blocks, "rounds": [{"id": "R1", "questions": [
+                {"id": qid, "title": f"Question {qid}", "intent": "i", "recommended": "a", "options": opts, "to": "plan", **extra}
+                for qid, extra in questions]}]}
+            fx.task.write_text(json.dumps(t, ensure_ascii=False))
+            flow(fx.root, "build", str(fx.docs))
+            if share:
+                flow(fx.root, "export", str(fx.task), "--to", "plan", "--format", share)
+                return (fx.docs / "d" / "t" / "share" / f"plan.{share}").read_text()
+            return (fx.docs / "d" / "t" / "02-grill.html").read_text().replace("\n", "")
+
+    def order(self, html, *marks):
+        at = 0
+        for m in marks:
+            found = html.find(m, at)
+            self.assertNotEqual(found, -1, f"{m} missing after the marks before it in {marks}")
+            at = found + len(m)
+
+    def test_each_card_follows_its_row(self):
+        cols = ["Decide", "Now", "Status"]
+        html = self.page([{"slot": "cases", "type": "cases", "id": "C1", "title": "List", "columns": cols, "rows": [
+            {"id": "C1-1", "ask": "R1-Q1", "cells": ["first", "x"], "status": [{"q": "R1-Q1"}]},
+            {"id": "C1-2", "cells": ["second", "x"], "status": [{"q": "R1-Q2"}]},
+            {"id": "C1-3", "cells": ["third", "x"], "status": [{"q": "R1-Q5"}]},
+            {"id": "C1-4", "cells": ["fourth", "x"], "status": [{"label": "-"}]}]}],
+            [("Q1", {}), ("Q2", {}), ("Q3", {"context": [["케이스", "[[C1-2]]"]]}),
+             ("Q4", {"context": [["케이스", "[[C1]]"]]}),
+             ("Q5", {"answer": {"choice": "a"}, "decision": "Go with A"})])
+        block = html[html.index('<table class="cases"'):html.index('id="R1-Q4"')]
+        self.order(block, 'id="C1-1"', "</table>", 'id="R1-Q1"', 'id="C1-2"', "</table>", 'id="R1-Q2"', 'id="R1-Q3"',
+                   'id="C1-3"', 'id="C1-4"', "</table>")
+        # The table breaks after each row that has cards; every piece repeats the column header.
+        self.assertEqual(block.count('<table class="cases"'), 3)
+        self.assertEqual(block.count("<thead>"), 3)
+        self.assertIn('data-row-for="R1-Q1"', block)
+        self.assertIn('data-preview-for="R1-Q1"', block)
+        self.order(html, 'id="R1-Q4"', "지난 질문", 'id="R1-Q5"')
+
+    def test_one_row_blocks_each_carry_their_own_card(self):
+        def block(bid, rid, tag, title=""):
+            return {"slot": "cases", "type": "cases", "id": bid, "title": title, "columns": ["Decide", "Status"],
+                    "rows": [{"id": rid, "ask": tag, "cells": [rid], "status": [{"q": tag}]}]}
+        html = self.page([block("C1", "C1-1", "R1-Q1", "List"), block("C1b", "C1-2", "R1-Q2")], [("Q1", {}), ("Q2", {})])
+        self.order(html, 'id="C1-1"', "</table>", 'id="R1-Q1"', 'id="C1-2"', "</table>", 'id="R1-Q2"')
+
+    def test_plan_share_copy_keeps_each_card_under_its_row(self):
+        blocks = [{"slot": "cases", "type": "cases", "id": "C1", "title": "List", "columns": ["Decide", "Status"], "rows": [
+            {"id": "C1-1", "ask": "R1-Q1", "cells": ["first"], "status": [{"q": "R1-Q1"}]},
+            {"id": "C1-2", "ask": "R1-Q2", "cells": ["second"], "status": [{"q": "R1-Q2"}]}]}]
+        questions = [("Q1", {}), ("Q2", {})]
+        html = self.page(blocks, questions, share="html")
+        self.order(html, 'id="C1-1"', "</table>", "Question Q1", 'id="C1-2"', "</table>", "Question Q2")
+        md = self.page(blocks, questions, share="md")
+        self.order(md, "| first |", "Question Q1", "| second |", "Question Q2")
+
+
 class DonePageTest(unittest.TestCase):
     """The done page is the PR: its sections and the implemented screens as images. The D checklist and
     attachments fold into one closed section at the bottom."""

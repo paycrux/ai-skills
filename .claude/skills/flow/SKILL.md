@@ -234,8 +234,9 @@ spacing and token values are still read at implementation time.
 
 `flow.py add <task.json> grill` first if the stage does not exist. When the questions are about
 states or failure branches, draw them first: `cases` tables above the rounds, each row's UI drawn as
-the app's own modal · toast · banner or a Figma capture, and each question pointing at its row
-(`references/questions.md` § Draw the cases first). Every question carries its `intent` (why we
+the app's own modal · toast · banner or a Figma capture, and each question pointing at its row. The
+page draws each question one to one with its picture: the card sits right under the row it points
+at, before the next row (`references/questions.md` § Draw the cases first). Every question carries its `intent` (why we
 ask), every decision its `reason` (why they chose), and the task its `intent` (what the feature is
 for) — § Intent. Follow `references/questions.md`:
 write the round into `stages.grill.rounds`, `flow.py open <docs>/<domain>/<task>/02-grill.html` (name `R<n>` in chat),

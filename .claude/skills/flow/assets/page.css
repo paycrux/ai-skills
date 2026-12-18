@@ -246,6 +246,9 @@ details.gate > .check { margin-top: 0; }
 .wait-q .k { margin: 0 0 0 var(--b); vertical-align: 1px; }
 .case-qs { margin-top: calc(var(--lh) * 1.5); }
 .case-qs > .q:last-child { padding-bottom: 0; }
+/* a cases table broken under a row's question cards picks up again with its header, set apart from the cards */
+.sec > .case-qs + table.cases { margin-top: calc(var(--lh) * 2.5); }
+.sec > .case-qs:last-child { margin-bottom: calc(var(--lh) * 2.5); }
 .past { margin-bottom: var(--lh); }
 .past > summary { cursor: pointer; padding: 0 0 var(--lh); font-size: var(--t-b); color: var(--muted); }
 .past > summary b { color: var(--fg); margin-right: var(--b); }

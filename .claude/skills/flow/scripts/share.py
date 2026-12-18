@@ -156,9 +156,14 @@ def to_html(site, d, task, who):
         for b in plan_blocks(stage):
             if b.get("type") != "cases":
                 continue
-            mine = [tag for tag in cards if homes.get(tag) == b.get("id")]
-            used.update(mine)
-            parts.append((heading(b) if b.get("title") else "") + cases(ctx, b) + "".join(cards[t] for t in mine))
+            under = {}
+            for tag in cards:
+                bid, row = homes.get(tag, (None, None))
+                if bid == b.get("id"):
+                    under.setdefault(row, []).append(cards[tag])
+                    used.add(tag)
+            mine = {row: "".join(v) for row, v in under.items()}
+            parts.append((heading(b) if b.get("title") else "") + cases(ctx, b, mine) + mine.get(None, ""))
         rest = [cards[t] for t in cards if t not in used]
         if rest:
             parts.append(f'<h2>{"그 밖의 질문" if parts else "질문"}</h2><div>{"".join(rest)}</div>')
@@ -235,13 +240,22 @@ def to_md(site, d, task, who):
             if b.get("lead"):
                 out += ["", md_text(ctx, b["lead"])]
             cols = b.get("columns", [])
-            out += ["", "| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)]
-            for row in b.get("rows", []):
+            head = ["", "| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)]
+            table_open = False
+            for i, row in enumerate(b.get("rows", [])):
+                if not table_open:
+                    out += head
+                    table_open = True
                 cells = [md_cell(ctx, c) for c in row.get("cells", [])]
                 if "status" in row:
                     cells.append(" · ".join(ch.get("label", "") for ch in row["status"]))
                 out.append("| " + " | ".join(cells) + " |")
-            mine = [t for t in cards if homes.get(t) == b.get("id")]
+                mine = [t for t in cards if homes.get(t) == (b.get("id"), i)]
+                if mine:
+                    used.update(mine)
+                    out += [""] + [cards[t] for t in mine]
+                    table_open = False
+            mine = [t for t in cards if homes.get(t) == (b.get("id"), None)]
             used.update(mine)
             out += [""] + [cards[t] for t in mine]
         rest = [cards[t] for t in cards if t not in used]

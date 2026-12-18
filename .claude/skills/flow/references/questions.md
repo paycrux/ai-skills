@@ -78,14 +78,20 @@ Each question, for a reader who has not seen the code:
 A question about states — failure branches, error codes, what a screen shows per status — is
 answered by looking, not by reading. Put a `cases` table in `stages.grill.blocks`: one row per
 situation the user can end up in, with what moves, where they land, and the UI they see drawn in the
-app's own pieces. The page puts each unanswered question directly under the cases block it belongs
-to, so the person answers next to the rows it changes; every answer turns the row's status chip and
+app's own pieces. Each question is drawn one to one with its picture: the page puts each unanswered
+question card directly under the row it points at, before the next row, so the person reads a row
+and answers it without scrolling back to the table. Every answer turns the row's status chip and
 preview live.
 
 Where a question shows:
 
-- Unanswered (or answer changed) → under the cases block whose row cites it in `ask` or a status
-  chip `q`, else the block a `[[C…]]` in its `케이스` context points to. No case → 그 밖의 질문.
+- Unanswered (or answer changed) → right under the row that cites it in `ask` or a status chip `q`,
+  else under the row a `[[C…]]` in its `케이스` context points to. The table breaks after that row
+  and picks up again with its column header, so the order reads row → its questions → next row →
+  its questions. Several questions on one row follow it in order. A `[[C…]]` that names the block,
+  not a row, puts the card under the whole table. No case → 그 밖의 질문.
+- Write one question per row and point it at that row. Do not split a moment into one-row
+  `cases` blocks to get this pairing: the page already draws it.
 - Decided → folded into 지난 질문 at the bottom, grouped by round. The case table is where a decided
   question lives on: write the outcome into the row's cells and status chip (`정리됨`) — the table
   is what a reader looks at once every round is closed.

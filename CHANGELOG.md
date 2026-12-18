@@ -6,7 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-## [0.14.0] - 2026-12-18
+## [0.13.17] - 2026-12-18
+
+### Fixed
+
+- `flow` 02 질문 페이지: 답이 없는 질문 카드를 그 질문이 가리키는 케이스 행 바로 아래에 그림. 전에는 `cases` 블록의 표를 다 그린 뒤 카드를 표 아래에 한꺼번에 쌓아서, 읽는 사람이 행과 카드를 맞추려고 위아래로 오갔음
+- 행은 `ask`나 상태 칩 `q`로 찾고, 없으면 카드의 `케이스` 칸에 적힌 `[[C…]]` 행으로 찾음. 블록 id만 가리키는 카드는 전처럼 표 아래에 둠
+- 카드가 붙은 행 뒤에서 표를 끊고, 다음 행 묶음은 열 머리를 다시 그림. 한 행에 질문이 여럿이면 그 행 뒤에 차례로 옴
+- 기획 공유본(`flow.py export --to plan`)의 HTML과 Markdown도 같은 순서로 그림
+- `SKILL.md` Step 3와 `references/questions.md` § Draw the cases first에 질문과 행을 1:1로 붙여 그린다는 규칙을 적음. 이 배치를 얻으려고 블록을 행 하나짜리로 쪼개지 않아도 됨
+
+## [0.13.16] - 2026-12-18
 
 ### Changed
 
