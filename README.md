@@ -307,7 +307,9 @@ gh auth login      # paycrux/ai-skills에 이슈를 올릴 GitHub 계정
 
 사용자가 `/git-pr`을 직접 입력하지 않아도 Claude가 부를 수 있습니다. "PR 올려줘"라고 하거나 `/flow` 05 완료에서 PR을 만들겠다고 답하면 Claude가 실행하고, 초안을 보여 준 뒤 확인을 받고서야 PR을 만듭니다. 브랜치가 `/flow` 작업 JSON을 바꿨으면 그 경로를 본문 첫 줄에 링크하고, flow가 이미 `/code-review`를 돌렸으면 리뷰 제안을 건너뜁니다.
 
-초안을 보여주기 전에 **변경사항 리뷰를 한 번 제안**합니다. Claude Code에서는 빌트인 `/code-review`(인증·권한·결제·시크릿이 걸리면 `/security-review`까지)를 호출하고, Cursor·Codex에서는 diff를 직접 읽어 체크리스트로 리뷰합니다. 리뷰는 PR 생성을 막지 않고, 결과가 PR 본문에 들어가지도 않습니다 — 본문은 diff에서 확인되는 사실만 담습니다.
+초안을 보여주기 전에 **변경사항 리뷰를 한 번 제안**합니다. Claude Code에서는 빌트인 `/code-review medium`(인증·권한·결제·시크릿이 걸리면 `/security-review`까지)를 호출하고, Cursor·Codex에서는 diff를 직접 읽어 체크리스트로 리뷰합니다. 리뷰는 PR 생성을 막지 않고, 결과가 PR 본문에 들어가지도 않습니다 — 본문은 diff에서 확인되는 사실만 담습니다. 리뷰 수준은 직접 고친 변경이든 `/flow` 작업이든 `--finish`든 항상 `medium`입니다.
+
+PR 규칙(본문 형식, 리뷰 수준, 스크린샷·동영상·파일 업로드)은 이 스킬이 정본입니다. 개인 문서에는 "PR은 `git-pr` 스킬을 따른다" 한 줄만 두세요.
 
 ```
 /git-pr                          # 대화형 모드 (브랜치 방식 + PR 여부 선택)
@@ -321,6 +323,8 @@ gh auth login      # paycrux/ai-skills에 이슈를 올릴 GitHub 계정
 /git-pr --no-review              # 리뷰 단계 건너뛰기
 /git-pr --no-issue               # 이슈 번호 없이 제목만 사용
 /git-pr --shots both             # 구현 화면 Before + After 촬영 (after: After만, none: 촬영 안 함)
+/git-pr --finish                 # 전체 커밋 → 리뷰 → 초안 확인 → PR까지 질문 없이
+/git-pr --promote                # 공유 루트 승격 PR (staging → main 등, 일반 머지 커밋)
 ```
 
 PR 제목은 `[이슈번호] 요약` 형태로 생성됩니다. 이슈 번호는 `--issue` → `tasks.md` 헤더의 `> 이슈:` → 브랜치명의 Jira 키(`feature/ABC-123-login`) 순으로 찾고, 어디에도 없으면 직접 입력할지 생략할지 물어봅니다.
@@ -339,7 +343,7 @@ PR 본문 구성:
 - diff로 확인 가능한 사실만 기록 — 의도·기대효과 추측 금지, "전반적으로 개선" 같은 빈 문장 금지
 - 백틱은 식별자(경로·함수명·명령어·환경변수)에만. 한글 설명문을 백틱으로 감싸지 않음
 - 그룹당 불릿 5개 상한
-- 산문과 불릿만 사용 — mermaid·ASCII 아트 금지. 이미지는 `구현 화면` 표의 스크린샷만. 불릿으로 설명이 안 되면 그룹을 쪼갠다
+- 산문과 불릿만 사용 — mermaid·ASCII 아트 금지. 이미지는 `구현 화면` 표의 스크린샷만, 동영상·파일은 `구현 화면` 아래에. 불릿으로 설명이 안 되면 그룹을 쪼갠다
 
 **구현 화면 스크린샷** — UI가 바뀐 PR이면 촬영할지 묻고, 찍기로 하면:
 
@@ -347,7 +351,11 @@ PR 본문 구성:
 - 웹은 `/browse` 헤드리스 브라우저로 찍음. 프로젝트에 다크 모드가 있으면 다크도
 - Before는 따로 물어봄. 찍기로 하면 base 브랜치 코드로 잠깐 전환해 찍고 원래 브랜치로 돌아옴. 네이티브 코드·의존성이 바뀐 브랜치는 자동 반영이 안 돼서 Before를 건너뜀
 - 찍은 칸은 전부 채우고, 실패한 칸만 비운 뒤 이유를 알려줌
-- 이미지는 `gh attach`로 올림. 업로드하려면 PR이 먼저 있어야 해서 draft로 만들고, 이미지를 채운 뒤 공개(`gh pr ready`)하므로 이미지 없는 PR이 리뷰어에게 보이지 않음
+- 이미지·동영상·파일은 `scripts/upload-files.sh`로 올림(`gh attach` 확장은 쓰지 않음). 업로드하려면 PR이 먼저 있어야 해서 draft로 만들고, 파일을 채운 뒤 공개(`gh pr ready`)하므로 로컬 경로가 남은 PR이 리뷰어에게 보이지 않음
+- 받는 확장자와 크기 한도는 GitHub 공식 문서 기준: 이미지 10MB, 동영상(mp4·mov·webm) 무료 플랜 10MB · 유료 플랜 100MB, 그 밖의 파일(html·pdf·txt·md·csv·json·log·zip 등) 25MB. 목록에 없는 확장자는 올리기 전에 멈춤
+- 동영상은 본문에서 주소를 한 줄에 단독으로 둬야 재생기로 보임. 표 안에 넣으면 링크로만 보여서 `### 시나리오` → `#### Before` / `#### After` 제목 아래에 둠
+- 비공개 저장소에 올린 파일은 저장소 권한이 있는 사람만 열 수 있음. Slack·Jira에 주소를 붙여도 권한 없는 사람은 못 엶
+- 업로드는 GitHub에 로그인된 `playwright-cli` 브라우저 세션(`gh-attach`)으로 함. 처음 한 번만 로그인하면 고정 프로필에 남음. 로그인 상태는 `upload-files.sh --check-login <owner/repo>`로 확인
 - 모바일 앱의 딥링크 scheme·번들 ID는 처음 한 번 `app.json`에서 읽거나 물어보고 `.git/git-pr-shot.env`에 저장(커밋되지 않음, 워크트리끼리 공유)
 
 관련 템플릿: `.claude/skills/git-pr/templates/` (`pr-body.template.md`, `pr-body.example.md`)

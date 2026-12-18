@@ -1,7 +1,8 @@
 # Screenshots for `## 구현 화면`
 
 Capture Before/After screens for the PR body, upload them, and fill the table. Read this when the
-PR phase reaches **Capture screenshots**.
+PR phase reaches **Capture screenshots**. Step 7 is also the upload procedure for videos and files
+the user hands over — read it whenever a PR body carries a local file.
 
 ## Contents
 
@@ -12,7 +13,7 @@ PR phase reaches **Capture screenshots**.
 - [4. Capture Before](#4-capture-before)
 - [5. Verify every image](#5-verify-every-image)
 - [6. Fill the table](#6-fill-the-table)
-- [7. Upload and publish](#7-upload-and-publish)
+- [7. Upload and publish](#7-upload-and-publish) — every upload: screenshots, videos, files
 
 ## Principle
 
@@ -209,48 +210,126 @@ thumbnail; it is enough for a 200px cell and uploads faster.
 
 ## 7. Upload and publish
 
-Images are uploaded through the PR page, so the PR is created as a draft first and published only
-after the images are in. Reviewers never see an imageless body.
+This step is the one upload procedure for everything a PR body carries: the screenshots from step
+6, screen recordings, and files such as an HTML report or a PDF. Other documents point here instead
+of describing an upload of their own.
+
+Files are uploaded through the PR page, so the PR is created as a draft first and published only
+after the files are in. Reviewers never see a body with local paths.
 
 The upload runs in a logged-in `playwright-cli` browser session (`gh-attach`), not on the `gh`
 token, because GitHub only issues attachment URLs to a browser session. Use
-`${CLAUDE_SKILL_DIR}/scripts/upload-images.sh`, not the `gh attach` extension — the extension
+`${CLAUDE_SKILL_DIR}/scripts/upload-files.sh`, not the `gh attach` extension — the extension
 (0.7.4) posts the file to the wrong place and never confirms the upload with GitHub, so it fails
 after the upload starts.
 
+### What GitHub accepts
+
+The script's `FILE_TYPES` table is the list it uploads; it holds every extension in GitHub's
+[attaching files](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/attaching-files)
+page that a PR is likely to carry, with the content type sent for each. GitHub refuses a file whose
+content type does not match its extension (`extension does not match the content type`), so the
+script stops on an extension that is not in the table instead of guessing one. When GitHub accepts
+an extension the table lacks, add a row with its standard MIME type.
+
+| Kind | Extensions | Limit |
+|---|---|---|
+| Image | `png` `gif` `jpg` `jpeg` `svg` `webp` `bmp` `tif` `tiff` | 10 MB |
+| Video | `mp4` `mov` `webm` | 10 MB on a free plan, 100 MB on a paid plan |
+| Other file | `pdf` `doc` `docx` `xls` `xlsx` `pptx` `rtf` `txt` `md` `log` `csv` `tsv` `json` `html` `htm` `xml` `yaml` `yml` `patch` `zip` `gz` `tgz` `mp3` `wav` | 25 MB |
+
+The script checks the limits before it opens the browser. A video between 10 MB and 100 MB only
+prints a warning, because the plan of the repository's owner decides it. Encode screen recordings
+as H.264 `mp4`: GitHub's player depends on the browser's codecs, and H.264 plays in all of them.
+
+**Access follows the repository.** On a public repository anyone with the URL can open an uploaded
+file. On a private or internal repository only people with access to the repository can — a link
+pasted into Slack or Jira does not open for anyone else. Say so in one line when the user plans to
+share the URL outside the repository.
+
+### Where videos and files go in the body
+
+Write each local path into `.pr-body.tmp.md` before the upload, in the place its URL will take:
+
+| What | In the body | Renders as |
+|---|---|---|
+| Screenshot | `<img src="{path}" width="…" />` in the step 6 table | image |
+| Video | `{path}` alone on its own line, with a blank line above and below | player |
+| Other file | `[{file name}]({path})` | link |
+
+A video URL renders as a player only when it stands alone on its line. Inside a table cell or a
+sentence it is a plain link, so a video never goes in the step 6 table. Give before/after
+recordings heading sections under `## 구현 화면` instead:
+
+```markdown
+### {시나리오}
+
+#### Before
+
+{path to before.mp4}
+
+#### After
+
+{path to after.mp4}
+```
+
+### Steps
+
 1. Create the primary PR with `--draft` and the body file that still holds local paths. Take the
    PR number from the returned URL.
-2. Upload every image referenced in the body, in the order they appear:
+2. Upload every file referenced in the body by handing the script the body file:
 
    ```bash
    REPO="$(gh repo view --json nameWithOwner -q .nameWithOwner)"
-   "${CLAUDE_SKILL_DIR}/scripts/upload-images.sh" "$REPO" {PR_NO} <path1> <path2> ...
+   "${CLAUDE_SKILL_DIR}/scripts/upload-files.sh" "$REPO" {PR_NO} --from-body "{REPO_ROOT}/.pr-body.tmp.md"
    ```
 
-   It prints one `https://github.com/user-attachments/assets/...` URL per line, in argument order.
-   Exit code `3` means the browser session is not logged in. Tell the user in Korean to run this
-   once and say when they are done, then re-run the upload — the login persists in the session's
-   profile, so this is needed only on the first run or after GitHub signs the session out:
+   The script reads local paths only where the table above puts them — `<img src="…">`, a
+   markdown link `[…](…)`, and a path alone on its line. A path inside a sentence stays untouched,
+   so a log or config path mentioned in prose is never uploaded. It uploads each file once in the
+   order they appear, prints one `https://github.com/user-attachments/assets/...` URL per line, and
+   writes the URLs back into the body in place of the paths. Never collect the paths into a shell
+   array yourself: zsh array syntax such as `${(f)...}` cannot be parsed by Claude Code, which then
+   asks for approval even in bypass permissions mode. Listing paths as arguments
+   (`... {PR_NO} <path1> <path2>`) still works for a one-off upload outside the body.
 
-   ```
-   ! playwright-cli --session gh-attach open --persistent --headed https://github.com/login
+   **The session is already logged in: never ask the user to log in first.** The script keeps the
+   `gh-attach` session on a pinned browser profile, so a login survives across runs and
+   `playwright-cli` reinstalls, and it restores that profile from `playwright-cli`'s cache when the
+   pinned copy is missing. It checks the login with the page's `meta[name=user-login]`, not with the
+   upload form, because the new PR page has no `file-attachment` element.
+
+   On exit code `3`, check the login yourself before saying anything:
+
+   ```bash
+   "${CLAUDE_SKILL_DIR}/scripts/upload-files.sh" --check-login "$REPO"
    ```
 
-   Close that window with `playwright-cli --session gh-attach close` before re-running.
-3. Check that each URL serves the image. On a private repo it answers only with auth:
+   - It prints a user name (exit `0`): the session is fine and the upload script is wrong. Fix the
+     script and re-run it.
+   - It exits `3` again: the profile holds no login. Only now tell the user in Korean to run the
+     login command it printed (prefixed with `!`), wait for them to say it is done, and re-run.
+     This happens once per machine.
+
+   On a login failure never offer to leave the cells blank or to keep the PR as a draft — fix the
+   cause and retry. Exit code `1` with a policy error is a script problem, not a login problem:
+   read the printed response and fix the script. A response naming the content type means the
+   script's table row for that extension is wrong.
+3. Check that each URL serves its file. On a private repo it answers only with auth:
 
    ```bash
    curl -s -L -o /dev/null -w '%{http_code} %{content_type}\n' -H "Authorization: token $(gh auth token)" <url>
    ```
 
-   Every line must read `200 image/...`.
-4. Replace each local path in `.pr-body.tmp.md` with its URL, then check that no local path is left:
+   Every line must read `200` followed by the file's content type (`image/png`, `video/mp4`,
+   `text/html`, ...).
+4. Check that `--from-body` left no local path in `.pr-body.tmp.md`:
 
    ```bash
    grep -c "$SHOTS" "{REPO_ROOT}/.pr-body.tmp.md"
    ```
 
-   The count must be `0`.
+   The count must be `0`. Run the same check for any other folder the body's files came from.
 5. Publish:
 
    ```bash
@@ -262,13 +341,14 @@ after the upload starts.
 6. Create any secondary PR afterwards from the same finished body file, as a draft only when
    `PR_STATE` is `draft`.
 
-If the upload fails, leave the PR as a draft, report the error in Korean, and call
-`AskUserQuestion`:
+If the upload fails for a reason other than the login, retry once, then leave the PR as a draft,
+report the error in Korean, and call `AskUserQuestion`:
 
-- prompt: `"이미지 업로드에 실패했어요. 어떻게 할까요?"`
-- options: `["다시 시도", "이미지 칸을 비우고 공개", "draft로 두기 — 직접 처리할게요"]`
+- prompt: `"파일 업로드에 실패했어요. 어떻게 할까요?"`
+- options: `["다시 시도", "실패한 칸을 비우고 공개", "draft로 두기 — 직접 처리할게요"]`
 
-For `이미지 칸을 비우고 공개`, replace every `<img ...>` still holding a local path with an empty
-cell before `gh pr edit` and `gh pr ready`.
+For `실패한 칸을 비우고 공개`, replace every `<img ...>` still holding a local path with an empty
+cell, and delete every video line and file link still holding one, before `gh pr edit` and
+`gh pr ready`.
 
-Delete `$SHOTS` only after the PR is published with every image in place.
+Delete `$SHOTS` only after the PR is published with every file in place.
