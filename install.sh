@@ -9,7 +9,7 @@ set -euo pipefail
 REPO_URL="https://github.com/paycrux/ai-skills.git"
 MARKER_START="<!-- AI-SKILLS:START -->"
 MARKER_END="<!-- AI-SKILLS:END -->"
-VERSION="0.13.17"
+VERSION="0.13.18"
 
 # Permanent state directory (persists across installs so `ai-skills update` works)
 AI_SKILLS_HOME="$HOME/.ai-skills"
@@ -541,8 +541,13 @@ create_mdc_rule() {
     return 1
   fi
 
+  # Drop the Claude Code `paths` frontmatter; Cursor gets its own header below.
   local content
-  content=$(cat "$src_file")
+  content=$(awk 'NR==1 && /^---\r?$/ {in_header=1; next}
+                 in_header && /^---\r?$/ {in_header=0; skip_blank=1; next}
+                 in_header {next}
+                 skip_blank && /^$/ {next}
+                 {skip_blank=0; print}' "$src_file")
 
   cat > "$dest_file" <<MDCEOF
 ---

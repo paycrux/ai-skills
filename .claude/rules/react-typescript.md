@@ -1,3 +1,11 @@
+---
+paths:
+  - "**/*.ts"
+  - "**/*.tsx"
+  - "**/*.js"
+  - "**/*.jsx"
+---
+
 # React + TypeScript Implementation Rules
 
 > Read when implementing frontend code. Lists only rules whose violation causes a runtime bug or a maintenance problem.

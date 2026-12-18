@@ -73,10 +73,24 @@ def merge(base, extra):
     return sorted(out, key=lambda s: rank.get(s[0], len(rank)))
 
 
+def with_table_gaps(items):
+    """parse_sections drops blank lines; put them back around a table, or markdown reads the table as
+    text of the item above it."""
+    out = []
+    for i, line in enumerate(items):
+        is_row = line.startswith("|")
+        if is_row and i > 0 and not items[i - 1].startswith("|"):
+            out.append("")
+        out.append(line)
+        if is_row and i + 1 < len(items) and not items[i + 1].startswith("|"):
+            out.append("")
+    return out
+
+
 def render(header, sections):
     parts = [header, ""]
     for title, items in sections:
-        parts += [f"### {title}", ""] + items + [""]
+        parts += [f"### {title}", ""] + with_table_gaps(items) + [""]
     return "\n".join(parts) + "\n"
 
 
