@@ -481,6 +481,13 @@ tr.gone td.sit { text-decoration: line-through; text-decoration-color: var(--fai
 .bn { color: var(--mock-alert); font-size: 15px; line-height: 22px; font-weight: 600; word-break: keep-all; }
 .bn-sub { color: var(--mock-alert); font-size: 13px; line-height: 19px; margin-top: 2px; }
 .bn-row { display: flex; justify-content: space-between; font-size: 13px; color: var(--mock-ink-2); margin-top: 10px; }
+/* a picture written inside a text block, and the caption of a figure or table */
+.page figure:not([class]) { margin: calc(var(--b) * 3) 0; }
+.page .inline-img { display: inline-block; max-width: 100%; }
+.page .inline-img img { display: block; max-width: 100%; max-height: 640px; width: auto; height: auto; border-radius: 6px; box-shadow: 0 0 0 1px var(--hair); cursor: zoom-in; }
+.page figcaption, .page table caption { font-size: var(--t-b); line-height: var(--l-b); color: var(--muted); text-align: left; }
+.page figcaption { margin-top: var(--b); }
+.page table caption { padding-bottom: var(--b); }
 .shot-img { margin: 6px 0 0; }
 .shot-img img { display: block; width: 200px; height: auto; border-radius: 12px; box-shadow: 0 0 0 1px var(--hair); }
 .shot-img.dim img { opacity: .55; }

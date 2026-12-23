@@ -62,19 +62,38 @@ def esc(text):
 
 
 # Text fields accept a little inline HTML (references/documents.md). JSON text can come from a PRD, Jira or a
-# teammate's commit, so only these tags survive, and only without attributes; every other "<" is shown as text.
+# teammate's commit, so only these tags survive, their attributes are dropped, and every other "<" is shown as
+# text. An <img> is drawn by Ctx.images, which knows the page its path starts from.
 SAFE_TAGS = ("code|b|strong|em|i|u|s|mark|small|sub|sup|kbd|br|p|ul|ol|li|pre|blockquote|hr|h4|h5|"
              "table|thead|tbody|tr|th|td")
+LAYOUT_TAGS = "h3|caption|figure|figcaption|div|span"
+_ATTR = r"\s+[a-zA-Z-]+=&quot;(?:(?!&quot;).)*&quot;"
 _SAFE_TAG = re.compile(rf"&lt;(/?)({SAFE_TAGS})\s*(/?)&gt;", re.I)
+_LAYOUT_TAG = re.compile(rf"&lt;(/?)({SAFE_TAGS}|{LAYOUT_TAGS})(?:{_ATTR})*\s*(/?)&gt;", re.I | re.S)
 _OWN_TAG = re.compile(r'&lt;(span class=&quot;k [a-z-]+&quot;|/span|code class=&quot;r&quot;)&gt;')
+_IMG_TAG = re.compile(rf"&lt;img((?:{_ATTR})+)\s*/?&gt;", re.I | re.S)
+_CODE = re.compile(r"(<code(?: [^>]*)?>.*?</code>)", re.S)
 _ENTITY = re.compile(r"&amp;(#\d+|#x[0-9a-fA-F]+|[a-zA-Z]+);")
 
 
+def outside_code(fn, text):
+    """A tag named inside <code> is what the sentence is about, so it stays text."""
+    return "".join(part if i % 2 else fn(part) for i, part in enumerate(_CODE.split(text)))
+
+
 def safe_html(text):
+    def tag(m):
+        return f"<{m.group(1)}{m.group(2).lower()}{m.group(3)}>"
     out = html.escape(str(text if text is not None else ""), quote=True)
     out = _ENTITY.sub(r"&\1;", out)
-    out = _SAFE_TAG.sub(lambda m: f"<{m.group(1)}{m.group(2).lower()}{m.group(3)}>", out)
-    return _OWN_TAG.sub(lambda m: "<" + m.group(1).replace("&quot;", '"') + ">", out)
+    out = _SAFE_TAG.sub(tag, out)
+    out = _OWN_TAG.sub(lambda m: "<" + m.group(1).replace("&quot;", '"') + ">", out)
+    return outside_code(lambda part: _LAYOUT_TAG.sub(tag, part), out)
+
+
+def attr_text(text):
+    """An attribute value the later passes (links, references, copy marks) cannot match inside."""
+    return re.sub(r"[\[\]“”]", lambda m: f"&#{ord(m.group())};", esc(text))
 
 
 _MD_LINK = re.compile(r"(?<!\[)\[([^\[\]]+)\]\(((?:https?|file|mailto):[^)\s]+)\)")
@@ -289,6 +308,22 @@ class Ctx:
     def frame(self, target):
         return f'src="{esc(self.href(target))}"'
 
+    def images(self, text):
+        """<img src alt> in safe_html text → the picture, linked to its original. The path starts from the task page
+        (../images/a.png) or the domain folder (images/a.png); any other source stays text."""
+        def img(m):
+            attrs = {k.lower(): html.unescape(v) for k, v in re.findall(r"([a-zA-Z-]+)=&quot;(.*?)&quot;", m.group(1), re.S)}
+            src = attrs.get("src", "").strip()
+            if not re.match(r"https?://", src, re.I):
+                path = posixpath.normpath(f"{self.domain}/{'_/' if src.startswith('../') else ''}{src}")
+                if not self.domain or not src or ":" in src or src.startswith("/") or path.startswith(".."):
+                    return m.group(0)
+                src = self.href(path)
+            url = attr_text(src)
+            return (f'<a class="inline-img" href="{url}" target="_blank" rel="noopener" title="원본 크기로 열기">'
+                    f'<img src="{url}" alt="{attr_text(attrs.get("alt", ""))}" loading="lazy"></a>')
+        return outside_code(lambda part: _IMG_TAG.sub(img, part), text)
+
     def rich(self, text):
         def link(m):
             raw = m.group(1)
@@ -296,9 +331,9 @@ class Ctx:
             if not target:
                 return f'<a class="ref broken" data-raw="{esc(raw)}" title="찾을 수 없는 참조">{esc(raw)}</a>'
             if raw not in self.refs:
-                self.refs[raw] = {k: (v if k == "where" else flat_refs(md_links(safe_html(v)))) for k, v in prev.items()}
+                self.refs[raw] = {k: (v if k == "where" else flat_refs(md_links(self.images(safe_html(v))))) for k, v in prev.items()}
             return f'<a class="ref" data-raw="{esc(raw)}" href="{esc(self.href(target))}">{esc(raw)}</a>'
-        return REF.sub(link, md_links(safe_html(text)))
+        return REF.sub(link, md_links(self.images(safe_html(text))))
 
 
 def plain_refs(text):

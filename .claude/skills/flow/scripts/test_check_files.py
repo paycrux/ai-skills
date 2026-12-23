@@ -1321,6 +1321,55 @@ class SubLineTest(unittest.TestCase):
         self.assertIn("<code>yarn test</code>", out)
 
 
+class InlineLayoutTest(unittest.TestCase):
+    """A text block may hold a figure, a captioned table and a grid: they are drawn, never printed as raw tags."""
+
+    def ctx(self):
+        from types import SimpleNamespace
+        from render import Ctx
+        return Ctx(SimpleNamespace(domains={}), "gift/T-1/01-plan.html", "gift", "T-1")
+
+    def test_layout_tags_are_drawn_without_their_attributes(self):
+        from render import safe_html
+        out = safe_html('<table><caption>결과</caption></table><div class="grid" onclick="x()"><span><code>/a</code></span></div>'
+                        '<h3>제목</h3><small class="note">참고</small><span class="k ok">통과</span>')
+        self.assertEqual(out, '<table><caption>결과</caption></table><div><span><code>/a</code></span></div>'
+                              '<h3>제목</h3><small>참고</small><span class="k ok">통과</span>')
+
+    def test_a_tag_named_inside_code_stays_text(self):
+        from render import safe_html
+        self.assertEqual(safe_html("<code><div></code>"), "<code>&lt;div&gt;</code>")
+        self.assertIn("&lt;img", self.ctx().rich('<code><img src="images/a.png"></code>'))
+
+    def test_figure_image_is_drawn_from_page_or_domain_path(self):
+        for src in ("../images/a.png", "images/a.png"):
+            out = self.ctx().rich(f'<figure>\n<img src="{src}" alt="앱 화면" style="max-height:520px">\n<figcaption>왼쪽</figcaption></figure>')
+            self.assertIn('<img src="../images/a.png" alt="앱 화면" loading="lazy">', out)
+            self.assertIn("<figcaption>왼쪽</figcaption></figure>", out)
+            self.assertNotIn("style", out)
+            self.assertNotIn("&lt;", out)
+
+    def test_unsafe_image_stays_text(self):
+        for src in ("javascript:alert(1)", "data:image/svg+xml,x", "../../../secret.png"):
+            self.assertNotIn("<img", self.ctx().rich(f'<img src="{src}" onerror="alert(1)">'))
+        self.assertNotIn("onerror", self.ctx().rich('<img src="images/a.png" onerror="alert(1)">'))
+
+    def test_alt_text_cannot_leave_its_attribute(self):
+        from render import copy_marks
+        out = copy_marks(self.ctx().rich('<img src="images/a.png" alt="[x](https://e.com) [[W2]] “문구”">'))
+        self.assertEqual(out.count("<a "), 1)
+        self.assertNotIn("<span", out)
+
+    def test_export_puts_the_image_inside_the_file(self):
+        from types import SimpleNamespace
+        from share import ShareCtx
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "gift/images").mkdir(parents=True)
+            (Path(tmp) / "gift/images/a.png").write_bytes(b"png")
+            ctx = ShareCtx(SimpleNamespace(domains={}, docs=Path(tmp)), "gift", "T-1", {})
+            self.assertIn('<img src="data:image/png;base64,', ctx.rich('<img src="../images/a.png" alt="a">'))
+
+
 class OldPythonTest(unittest.TestCase):
     """macOS ships Python 3.9: a quote reused inside a nested f-string (3.12+ only) breaks every command."""
 

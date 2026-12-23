@@ -144,7 +144,10 @@ see sot-map.md), `part` (own stages only — a group title over the blocks after
   `stub` (what is missing while the item runs on an in-memory stub) keeps the item 🟡 even when ticked
   and holds the task open — `check` fails a done 05 완료 and `prune` refuses while one remains. Remove it
   when the real API is wired in.
-- Text fields accept inline HTML (`<code>`, `<b>`) and references.
+- Text fields accept inline HTML (`<code>`, `<b>`) and references. A text block may also hold a `<table>`
+  with a `<caption>`, and a `<figure>` with `<img src alt>` and `<figcaption>`. An image path starts from the
+  domain folder (`images/a.png`) or the task page (`../images/a.png`). Attributes other than the image's
+  `src` and `alt` are dropped (`style`, `class`, `colspan`); a tag named inside `<code>` stays text.
 
 ## References
 
