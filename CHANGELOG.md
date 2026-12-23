@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.13.21] - 2026-12-23
+
+### Fixed
+
+- `flow`: 텍스트 블록에 쓴 `<figure>` · `<img>` · `<figcaption>` · `<caption>` · `<div>` · `<span>` · `<h3>`가 그려지지 않고 태그 글자 그대로 페이지에 나오던 문제를 고침. 이미지는 `src`와 `alt`만 읽고, 누르면 원본이 열림. `style` · `class` 같은 나머지 속성은 버림. `<code>` 안에 적은 태그 이름은 지금처럼 글자로 보임
+
 ## [0.13.20] - 2026-12-23
 
 ### Changed

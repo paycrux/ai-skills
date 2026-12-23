@@ -67,7 +67,7 @@ class ShareCtx(Ctx):
         return title.split(" · ")[0] if item and re.fullmatch(r"R\d+", item) else title or raw
 
     def rich(self, text):
-        return REF.sub(lambda m: f'<span class="ref-name">‘{esc(self.label(m.group(1)))}’</span>', safe_html(text))
+        return REF.sub(lambda m: f'<span class="ref-name">‘{esc(self.label(m.group(1)))}’</span>', self.images(safe_html(text)))
 
     def frame(self, target):
         path = self.site.docs / target
