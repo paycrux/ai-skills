@@ -112,28 +112,36 @@ read (`상태는 11-24 기준`, `위만 읽어도 결론은 나온다`).
 `2–3번`, `28.0–28.7%`. Why: Slack and GitHub markdown read `~…~` as strikethrough — `2~3번 … 4~7번`
 pastes as `23번 … 47번`.
 
-**10. Plain sentences — ASD-STE100, about 80% of the way.**
-ASD-STE100 (Simplified Technical English) is the controlled language of aerospace maintenance
-manuals. Its limits make text readable for someone outside the work. The full spec is too strict
-for Korean prose, so apply about 80% of it. `/flow`'s Sentence rules are this rule applied to flow
-documents. Quoted text (PRD copy, a person's own words) stays verbatim.
+**10. Plain sentences.**
+These hold for all prose. Quoted text (PRD copy, a person's own words) stays verbatim.
 
-- **One fact per sentence.** Do not chain facts with `~이고`, `~하며`, `~해서` or commas. End the
-  sentence and start a new one.
-- **Short sentences.** Aim for at most 15 eojeol (space-separated Korean words) in a description and
-  12 in an instruction. The checker flags a sentence over 25 — at that length it always holds two
-  facts.
+- **Let the thought set the sentence length.** Facts that belong together (a cause and its effect, a
+  condition and its result) share a sentence; unrelated facts get their own. The checker flags a
+  sentence over 25 eojeol (space-separated Korean words).
 - **Name the actor, active voice.** Say who does it (`서버가`, `사용자가`). No `~에 의해`, no
   `~되어지다`.
 - **One word, one meaning.** One term for one thing across the whole document. Do not switch to a
   synonym for variety, and never use one word for two things.
-- **Plain words over heavy ones**, as the STE dictionary replaces `commence` with `start`:
-  `진행하다` → `하다`, `수행하다` → `하다`, `~하는 것이 가능하다` → `~할 수 있다`, `~에 있어서` → `~에서`.
+- **Plain words over heavy ones**: `진행하다` → `하다`, `수행하다` → `하다`, `~하는 것이 가능하다` →
+  `~할 수 있다`, `~에 있어서` → `~에서`.
 - **At most three nouns in a row.** `결제 수단 선택 화면 진입 버튼` → `결제 수단을 고르는 화면으로 가는 버튼`.
 - **Literal words only.** No metaphor or slang: `화면 위에 고정된`, not `떠 있는`.
 - **Repeat the noun instead of a pronoun** when `이것`, `그`, `위` could point at more than one thing.
 - **One topic per paragraph**, about six sentences at most. A longer paragraph becomes a list or a
   table.
+
+```
+❌ 해당 이슈는 서버에 의해 응답이 지연되어지는 현상으로 인해 재시도를 진행하는 것이 가능하다.
+✅ 서버 응답이 늦으면 앱이 다시 요청할 수 있다.
+```
+
+**Strict form — procedures and `/flow` documents only.** A reader follows a procedure while doing
+it and looks up single cells of a flow document, so these two take the tighter limits of ASD-STE100
+(Simplified Technical English). `/flow`'s Sentence rules spell them out for flow documents. Chat, PR
+bodies, reports and Slack drafts do not use this form: there it reads stiff and choppy.
+
+- **One fact per sentence.** Do not chain facts with `~이고`, `~하며`, `~해서` or commas.
+- **Short sentences.** At most 15 eojeol in a description and 12 in an instruction.
 - **A procedure is imperative, one action per step**, one step per line. The condition comes before
   the action (`Android에서는 [설정]을 누르세요`). A warning starts with what to do, then why
   (`앱을 지우지 마세요. 로그인 정보가 사라집니다.`).
@@ -141,9 +149,6 @@ documents. Quoted text (PRD copy, a person's own words) stays verbatim.
 ```
 ❌ 마우스를 미리보기 위로 옮겨도 닫히지 않고, 벗어나면 0.3초 뒤 닫힌다.
 ✅ 마우스가 미리보기 위에 있으면 미리보기는 열린 상태로 있다. 마우스가 나가면 0.3초 뒤에 닫는다.
-
-❌ 해당 이슈는 서버에 의해 응답이 지연되어지는 현상으로 인해 재시도를 진행하는 것이 가능하다.
-✅ 서버 응답이 늦다. 그래서 앱이 다시 요청할 수 있다.
 ```
 
 ## Structure

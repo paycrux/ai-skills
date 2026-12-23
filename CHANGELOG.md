@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.13.20] - 2026-12-23
+
+### Changed
+
+- `rules/writing.md`: "한 문장에 사실 하나, 15어절 이하" 규칙(ASD-STE100)을 절차 문서와 `/flow` 문서에만 적용함. 채팅 · PR 본문 · 보고서 · Slack 초안은 이어지는 사실을 한 문장에 쓸 수 있음. 행위자 밝히기, 쉬운 단어 쓰기, 25어절 넘는 문장 검사는 모든 글에 그대로 적용됨
+- `flow` · `skill-creator`: 스킬에 적힌 글쓰기 규칙 요약을 위 범위에 맞춤. `/flow` 문서의 문장 규칙은 바뀌지 않음
+- `skill-creator`: 예시의 모델 이름을 `claude-opus-5-6` · `claude-sonnet-5-6`으로 바꿈
+
 ## [0.13.19] - 2026-12-18
 
 ### Fixed
